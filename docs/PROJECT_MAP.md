@@ -213,4 +213,19 @@ python3 tools/gen_manifest.py   # src/ -> plugin/manifest.json
 python3 tools/test_plugin.py    # test pad-classificatie + manifest-freshness
 ```
 
-Installatie-instructies: zie `plugin/README.md`.
+### Drie manieren om de code in Studio te krijgen
+
+| Route | Bestand | Wat je doet |
+|---|---|---|
+| 1. Kant-en-klaar place | `place/Reality10001.rbxlx` | dubbelklikken, Play |
+| 2. Command Bar | `plugin/CommandBarSync.lua` | plakken in View → Command Bar |
+| 3. Plugin | `plugin/RealitySync.rbxmx` | in de Plugins-map, Studio herstarten |
+
+Route 1 en 3 worden **gegenereerd**:
+
+```bash
+python3 tools/build_place.py          # src/ -> place/Reality10001.rbxlx
+python3 tools/build_plugin_model.py   # plugin/.lua -> plugin/.rbxmx
+```
+
+Installatie-instructies en probleemoplossing: zie `plugin/README.md`.

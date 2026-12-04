@@ -141,6 +141,10 @@ end
 -- ===========================================================================
 
 if plugin ~= nil and game ~= nil then
+	print("[RealitySync] plugin geladen — GUI wordt opgebouwd…")
+
+	local okSetup, setupError = pcall(function()
+
 	local HttpService = game:GetService("HttpService")
 
 	local DEFAULTS = {
@@ -513,6 +517,14 @@ if plugin ~= nil and game ~= nil then
 	write("Klaar om te syncen.", Color3.fromRGB(150, 200, 255))
 	write("Repo: " .. DEFAULTS.repo, Color3.fromRGB(150, 165, 190))
 	write("Branch: " .. DEFAULTS.branch, Color3.fromRGB(150, 165, 190))
+
+	end) -- pcall
+
+	if not okSetup then
+		warn("[RealitySync] kon de GUI niet opbouwen: " .. tostring(setupError))
+	else
+		print("[RealitySync] klaar. Toolbar 'REALITY 10001' → knop 'Sync van GitHub'.")
+	end
 end
 
 return P

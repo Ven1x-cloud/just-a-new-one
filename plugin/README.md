@@ -1,117 +1,113 @@
-# RealitySync — de Studio-plugin
+# In Studio krijgen — 3 routes (van meest naar minst zeker)
 
-Deze plugin haalt de code **direct uit GitHub** en zet hem op de juiste plek in
-Roblox Studio. Je hebt geen Node, geen Rojo en geen terminal nodig: één
-bestand, één knop.
+De plugin werkt, maar **Studio laadt losse `.lua`-bestanden uit de Plugins-map
+niet altijd**. Daarom zijn er nu drie routes. Begin bij route 1 als je gewoon
+wilt spelen.
+
+---
+
+## Route 1 — Kant-en-klaar place-bestand (gegarandeerd, 30 seconden)
+
+`place/Reality10001.rbxlx` is een **compleet Roblox-place-bestand** met alle 29
+scripts al op de juiste plek.
+
+1. Download:
+   `https://github.com/Ven1x-cloud/just-a-new-one/blob/arena/565bd773-just-a-new-one/place/Reality10001.rbxlx`
+   (knop **Download raw file**)
+2. Dubbelklik het bestand (of: Studio → **File → Open from File**).
+3. Druk op **Play**. Klaar.
+
+Je hoeft niets te installeren. De server bouwt zelf de wereld, de GUI en de
+woorddetectie.
+
+---
+
+## Route 2 — Command Bar (1 minuut, geen installatie)
+
+Werkt in je **eigen** place (bijv. een lege Baseplate).
+
+1. Open je place in Studio.
+2. **View → Command Bar** (onderin).
+3. Open `plugin/CommandBarSync.lua`, selecteer alles (Ctrl+A), kopieer.
+4. Plak in de Command Bar, druk **Enter**.
+5. Wacht op `[Sync] klaar: 29 nieuw…` in Output. Daarna **Play**.
+
+Het haalt de nieuwste code rechtstreeks van GitHub. Bij een update plak je het
+opnieuw.
+
+> Werkt dit niet? Zet **Game Settings → Security → Allow HTTP Requests** aan en
+> probeer opnieuw.
+
+---
+
+## Route 3 — De plugin (voor herhaald syncen)
+
+Gebruik de **`.rbxmx`**-versie, niet de `.lua`:
+
+1. Download `plugin/RealitySync.rbxmx`.
+2. Studio → tab **PLUGINS** → **Plugins Folder**.
+3. Sleep `RealitySync.rbxmx` in die map.
+4. Studio **herstarten**.
+5. Bovenin: knop **REALITY 10001** → paneel → **1. Sync nu**.
+
+### Zo weet je of de plugin geladen is
+In **View → Output** moet bij het starten van Studio staan:
 
 ```
-GitHub (deze repo)
-   plugin/manifest.json     ← lijst met 29 bestanden + waar ze heen gaan
-   src/shared/*.lua         ← worden ModuleScripts in ReplicatedStorage.shared
-   src/server/*.lua         ← worden Scripts in ServerScriptService
-   src/client/*.lua         ← worden LocalScripts in StarterPlayerScripts
-            │
-            ▼
-   RealitySync.plugin.lua  (in Studio)
-            │
-            ▼
-   Studio-place: alles staat klaar, druk op Play
+[RealitySync] plugin geladen — GUI wordt opgebouwd…
+[RealitySync] klaar. Toolbar 'REALITY 10001' → knop 'Sync van GitHub'.
 ```
 
----
+Zie je die regels niet, dan is het bestand niet als plugin geladen (verkeerde
+map, verkeerde extensie, of Studio niet herstart).
 
-## Installeren (3 minuten, eenmalig)
+### In het paneel
+| Veld/knop | Betekenis |
+|---|---|
+| Repo | `Ven1x-cloud/just-a-new-one` |
+| Branch | `arena/565bd773-just-a-new-one` (na de merge: `main`) |
+| Alleen controleren | laat zien wat er zou gebeuren, plaatst niets |
+| 1. Sync nu | haalt alle scripts op |
+| 2. Maak spawn + lighting | SpawnLocation + verlichting (eenmalig) |
 
-1. **Download het plugin-bestand**
-   Open in je browser:
-   `https://github.com/Ven1x-cloud/just-a-new-one/blob/arena/565bd773-just-a-new-one/plugin/RealitySync.plugin.lua`
-   Klik rechtsboven op **Download raw file** (of `Raw` → rechtermuisknop →
-   *Save as…*). Je krijgt `RealitySync.plugin.lua`.
-
-2. **Open Studio** → bovenin de tab **PLUGINS** → knop **Plugins Folder**.
-   Er opent een map op je computer (meestal
-   `…\Roblox\Plugins`).
-
-3. **Sleep het bestand in die map.** Klaar.
-
-4. **Studio herstarten** (of het bestand verversen via *Plugins Folder*).
-   Bovenin verschijnt de toolbar **REALITY 10001** met een knop.
-
-> Alternatief: in Studio kun je het bestand ook in de Explorer zetten en
-> rechtermuisknop → **Save as Local Plugin**. Het effect is hetzelfde.
+Per bestand zie je: `+` nieuw, `~` bijgewerkt, `=` ongewijzigd, `!` conflict,
+`x` ophalen mislukt.
 
 ---
 
-## Gebruiken
-
-1. Klik op de knop **Sync van GitHub** in de toolbar.
-2. Rechts opent het paneel. Controleer:
-   * **Repo**: `Ven1x-cloud/just-a-new-one`
-   * **Branch**: `arena/565bd773-just-a-new-one`
-     (zet dit op `main` zodra de branch is samengevoegd)
-3. Klik **1. Sync nu**. Je ziet per bestand wat er gebeurt:
-
-   | Teken | Betekenis |
-   |---|---|
-   | `+` | nieuw aangemaakt |
-   | `~` | bijgewerkt (code was anders) |
-   | `=` | ongewijzigd (overgeslagen) |
-   | `!` | conflict: er staat iets met die naam dat geen script is |
-   | `x` | ophalen mislukt (meestal een verkeerde branch) |
-
-4. Klik **2. Maak spawn + lighting** (eenmalig): zet een SpawnLocation op
-   (0,0,0) en zet de verlichting goed.
-5. Druk op **Play**. De server bouwt zelf de chunk-wereld rond de spawn.
-
-### Alleen controleren
-Vink **"Alleen controleren"** aan om te zien wat er *zou* gebeuren zonder iets
-te plaatsen. Handig als je bang bent dat je eigen wijzigingen overschreven
-worden.
-
----
-
-## Wat de plugin precies doet
+## Wat de plugin/het script precies doet
 
 | Stap | Detail |
 |---|---|
-| Manifest ophalen | `plugin/manifest.json` uit de repo (geen GitHub-API-limiet) |
-| Bestand ophalen | `raw.githubusercontent.com/...`, met de GitHub-API als fallback |
-| Naam bepalen | `Hud.client.lua` → LocalScript `Hud` in `StarterPlayerScripts` |
-| Mappen maken | `World/Seed.lua` → Folder `World` → ModuleScript `Seed` |
-| Overschrijven | alleen als de inhoud écht anders is (vergelijkt de broncode) |
-| Veiligheid | plaatst alleen tekst in scripts; voert niets uit buiten Studio |
+| Manifest | `plugin/manifest.json` uit de repo (geen GitHub-API-limiet) |
+| Bestanden | `raw.githubusercontent.com`, met de GitHub-API als fallback |
+| Naam | `Hud.client.lua` → LocalScript `Hud` in `StarterPlayerScripts` |
+| Mappen | `World/Seed.lua` → Folder `World` → ModuleScript `Seed` |
+| Overschrijven | alleen als de broncode echt anders is |
+| Veiligheid | plaatst alleen tekst in scripts, voert niets uit buiten Studio |
 
-Wat het **niet** doet: geen `.rbxm`-modellen, geen textures, geen geluid. Alle
-gebouwen, voertuigen en GUI's worden in code gemaakt (`shared/Build.lua`), dus
-die heb je ook niet nodig.
-
----
-
-## Als er iets misgaat
-
-| Melding | Oorzaak / oplossing |
-|---|---|
-| `HTTP 404 voor …manifest.json` | Branch-veld klopt niet. Controleer de branch-naam in GitHub. |
-| `Mislukt: HttpService…` | Zet in Studio: **Game Settings → Security → Allow HTTP Requests** aan (de plugin probeert dit zelf al). |
-| `conflict` bij een bestand | Er staat al iets met die naam dat geen script is (bv. een Folder). Hernoem of verwijder dat object. |
-| Alles `=` maar het spel werkt niet | Je bent vergeten op **Play** te drukken; de scripts draaien pas in een sessie. |
-| Plugin verschijnt niet in de toolbar | Bestand staat niet in de Plugins-map, of Studio is niet herstart. |
+Wat het **niet** doet: geen `.rbxm`-modellen, textures of geluid. Alle
+gebouwen, voertuigen en GUI's worden in code gemaakt.
 
 ---
 
-## Voor de liefhebber: waarom geen Rojo?
+## Problemen oplossen
 
-Rojo is de professionele route (`rojo serve` + de Rojo-plugin) en werkt met
-dezelfde bestanden. Dit project ondersteunt het ook: `default.project.json`
-staat in de root.
-
-Het verschil:
-
-| | RealitySync-plugin | Rojo |
+| Verschijnsel | Oorzaak | Oplossing |
 |---|---|---|
-| Installatie | 1 bestand in de Plugins-map | Node installeren + `rojo serve` |
-| Bron | GitHub (altijd de laatste versie) | je lokale map |
-| Werkt zonder terminal | ✅ | ❌ |
-| Live reload tijdens coderen | ❌ (opnieuw syncen) | ✅ |
+| Er gebeurt niets, geen toolbar | `.lua` in Plugins-map wordt niet geladen | Gebruik `RealitySync.rbxmx` (route 3) of route 1 |
+| Geen `[RealitySync]` in Output | plugin niet geladen | Plugins-map controleren + Studio herstarten |
+| `HTTP 404 voor …manifest.json` | branch-veld klopt niet | Branch exact overnemen uit GitHub |
+| `Mislukt: HttpService…` | HTTP-aanvragen uit | Game Settings → Security → Allow HTTP Requests |
+| `conflict` bij een bestand | er staat al iets met die naam dat geen script is | Dat object hernoemen of verwijderen |
+| Alles `=` maar niets gebeurt | je bent niet op **Play** gegaan | Op Play drukken: scripts draaien alleen in een sessie |
+| Wereld is leeg bij Play | chunks streamen per frame | 1-2 seconden wachten; check Output op `[Wereld] ServerSeed` |
 
-Beide kunnen naast elkaar bestaan.
+---
+
+## Waarom niet alleen Rojo?
+
+Rojo is de professionele route en werkt met dezelfde bestanden
+(`default.project.json` staat in de root). Maar Rojo vereist Node en een
+terminal. Deze drie routes hebben dat niet nodig. Ze kunnen naast elkaar
+bestaan.

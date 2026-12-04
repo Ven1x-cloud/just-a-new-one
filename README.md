@@ -32,14 +32,18 @@ Stage 2/3: het systeem werkt, de content is compleet, de art is nog placeholder.
 
 ## Snel starten
 
-### Zonder terminal: de Studio-plugin (aanrader)
+### Zonder terminal — 3 routes
 
-1. Download `plugin/RealitySync.plugin.lua` uit deze repo (Raw → Save as…).
-2. Studio → **Plugins** → **Plugins Folder** → sleep het bestand erin.
-3. Studio herstarten → toolbar **REALITY 10001** → **Sync van GitHub**.
-4. Daarna **Play**. Klaar.
+**Route 1 (gegarandeerd):** download `place/Reality10001.rbxlx`, dubbelklik,
+druk op **Play**. Alle 29 scripts zitten er al in.
 
-Volledige uitleg: [`plugin/README.md`](plugin/README.md)
+**Route 2 (eigen place):** kopieer `plugin/CommandBarSync.lua` in
+**View → Command Bar** en druk Enter. Haalt de code van GitHub.
+
+**Route 3 (plugin):** zet `plugin/RealitySync.rbxmx` in de **Plugins Folder**
+en herstart Studio → toolbar **REALITY 10001**.
+
+Volledige uitleg en probleemoplossing: [`plugin/README.md`](plugin/README.md)
 
 ### Met terminal (Rojo of tests)
 
@@ -72,15 +76,21 @@ src/
     Parkour.client.lua      sprint, prone, slide, roll, vault, wallrun
     Iq.client.lua           hack-overlay met X-Ray
 plugin/
-  RealitySync.plugin.lua   Studio-plugin: GitHub -> Studio in één klik
+  RealitySync.plugin.lua   bron van de plugin (GitHub -> Studio)
+  RealitySync.rbxmx        installeerbare plugin (GEGENEREERD)
+  CommandBarSync.lua       noodoplossing: plak in de Command Bar
   manifest.json            bestandslijst (GEGENEREERD)
   README.md                installatie + probleemoplossing
+place/
+  Reality10001.rbxlx       compleet place-bestand (GEGENEREERD)
 tools/
   build_word_database.py   WORDS_*.md -> WordDatabase.lua
   gen_manifest.py          src/ -> plugin/manifest.json
   test_fuzzy.py            50+ typo-tests + 2.000 typefouten benchmark
   test_corpus.py           alle 10.001 woorden vinden zichzelf
   test_plugin.py           pad-classificatie + manifest-freshness
+  build_place.py           src/ -> place/Reality10001.rbxlx
+  build_plugin_model.py    plugin/.lua -> plugin/.rbxmx
 docs/
   PROJECT_MAP.md           "welk ding heet hoe en waar staat het?"
 GAME_DESIGN.md             het volledige design (Nederlands)

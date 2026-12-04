@@ -1,0 +1,540 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<Item class="Script" referent="RBX00000001">
+		<Properties>
+			<string name="Name">RealitySync</string>
+			<ProtectedString name="Source">--[[
+	RealitySync.plugin.lua  —  Studio-plugin: GitHub -&gt; Studio, zonder CLI
+
+	Wat het doet:
+	  1. haalt plugin/manifest.json uit jouw repo (raw.githubusercontent.com)
+	  2. leest de lijst met bestanden + waar ze heen moeten
+	  3. haalt elk .lua bestand op en zet het als Script/LocalScript/ModuleScript
+	     op de juiste plek in de DataModel
+	  4. slaat bestanden over die al identiek zijn (dus 2x klikken is veilig)
+
+	Installeren:
+	  Studio -&gt; Plugins-tab -&gt; &quot;Plugins Folder&quot; -&gt; zet dit bestand erin als
+	  RealitySync.plugin.lua (of: rechtermuisknop in Explorer -&gt; Save as Local Plugin)
+
+	Waarom manifest.json en niet de GitHub API?
+	  De API is gelimiteerd tot 60 verzoeken per uur per IP. Een manifest in de
+	  repo heeft die limiet niet en werkt ook als de API even niet bereikbaar is.
+]]
+
+local P = {}
+
+-- ===========================================================================
+-- DEEL 1: pure logica (geen Roblox-API, dus testbaar met tools/test_plugin.py)
+-- ===========================================================================
+
+--- Bepaalt klasse + doelmap uit een relatief pad.
+--- &quot;src/shared/Fuzzy.lua&quot;            -&gt; ReplicatedStorage.shared + ModuleScript
+--- &quot;src/server/Main.server.lua&quot;      -&gt; ServerScriptService + Script
+--- &quot;src/client/Hud.client.lua&quot;       -&gt; StarterPlayer.StarterPlayerScripts + LocalScript
+function P.classify(relPath)
+	if type(relPath) ~= &quot;string&quot; then
+		return nil
+	end
+	local root, rest = relPath:match(&quot;^src/([^/]+)/(.+)$&quot;)
+	if not root then
+		return nil
+	end
+	if not rest:match(&quot;%.lua$&quot;) then
+		return nil
+	end
+
+	local className = &quot;ModuleScript&quot;
+	local stripped = rest
+	if stripped:match(&quot;%.server%.lua$&quot;) then
+		className = &quot;Script&quot;
+		stripped = stripped:gsub(&quot;%.server%.lua$&quot;, &quot;&quot;)
+	elseif stripped:match(&quot;%.client%.lua$&quot;) then
+		className = &quot;LocalScript&quot;
+		stripped = stripped:gsub(&quot;%.client%.lua$&quot;, &quot;&quot;)
+	else
+		stripped = stripped:gsub(&quot;%.lua$&quot;, &quot;&quot;)
+	end
+
+	local segments = {}
+	for segment in stripped:gmatch(&quot;[^/]+&quot;) do
+		segments[#segments + 1] = segment
+	end
+	if #segments == 0 then
+		return nil
+	end
+
+	local target
+	if root == &quot;shared&quot; then
+		target = { &quot;ReplicatedStorage&quot;, &quot;shared&quot; }
+	elseif root == &quot;server&quot; then
+		target = { &quot;ServerScriptService&quot; }
+	elseif root == &quot;client&quot; then
+		target = { &quot;StarterPlayer&quot;, &quot;StarterPlayerScripts&quot; }
+	else
+		return nil
+	end
+
+	-- voeg de doelmap toe aan de segments (behalve de laatste = de naam)
+	local chain = {}
+	for _, segment in ipairs(target) do
+		chain[#chain + 1] = segment
+	end
+	local name = segments[#segments]
+	for i = 1, #segments - 1 do
+		chain[#chain + 1] = segments[i]
+	end
+
+	return {
+		className = className,
+		name = name,
+		chain = chain,
+		path = relPath,
+	}
+end
+
+--- Filtert een manifest-lijst en maakt er een plan van.
+function P.planFromManifest(manifest)
+	local plan = {}
+	if type(manifest) ~= &quot;table&quot; or type(manifest.files) ~= &quot;table&quot; then
+		return plan
+	end
+	for _, entry in ipairs(manifest.files) do
+		if type(entry) == &quot;table&quot; and type(entry.path) == &quot;string&quot; then
+			local info = P.classify(entry.path)
+			if info then
+				plan[#plan + 1] = info
+			end
+		end
+	end
+	table.sort(plan, function(a, b)
+		return a.path &lt; b.path
+	end)
+	return plan
+end
+
+--- Telt hoeveel regels code erin zitten (voor de preview).
+function P.countLines(sources)
+	local total = 0
+	for _, source in pairs(sources or {}) do
+		for _ in tostring(source):gmatch(&quot;\n&quot;) do
+			total = total + 1
+		end
+		total = total + 1
+	end
+	return total
+end
+
+--- raw.githubusercontent URL voor één bestand.
+function P.rawUrl(repo, branch, path)
+	return string.format(&quot;https://raw.githubusercontent.com/%s/%s/%s&quot;, repo, branch, path)
+end
+
+--- Fallback-URL via de GitHub API (werkt ook als raw.githubusercontent.com
+--- een branch met een &quot;/&quot; erin verkeerd uitlegt).
+function P.apiContentsUrl(repo, branch, path)
+	return string.format(&quot;https://api.github.com/repos/%s/contents/%s?ref=%s&quot;, repo, path, branch)
+end
+
+--- Verwachte manifest-locatie.
+function P.manifestUrl(repo, branch)
+	return P.rawUrl(repo, branch, &quot;plugin/manifest.json&quot;)
+end
+
+-- ===========================================================================
+-- DEEL 2: Roblox-glue (alleen actief binnen Studio)
+-- ===========================================================================
+
+if plugin ~= nil and game ~= nil then
+	print(&quot;[RealitySync] plugin geladen — GUI wordt opgebouwd…&quot;)
+
+	local okSetup, setupError = pcall(function()
+
+	local HttpService = game:GetService(&quot;HttpService&quot;)
+
+	local DEFAULTS = {
+		repo = &quot;Ven1x-cloud/just-a-new-one&quot;,
+		branch = &quot;arena/565bd773-just-a-new-one&quot;,
+	}
+
+	pcall(function()
+		HttpService.HttpEnabled = true -- plugins mogen dit zelf zetten
+	end)
+
+	local function httpGet(url, accept)
+		local ok, response = pcall(function()
+			return HttpService:RequestAsync({
+				Url = url,
+				Method = &quot;GET&quot;,
+				Headers = {
+					[&quot;Accept&quot;] = accept or &quot;application/json&quot;,
+					[&quot;Cache-Control&quot;] = &quot;no-cache&quot;,
+				},
+			})
+		end)
+		if not ok then
+			return nil, tostring(response)
+		end
+		if not response.Success then
+			return nil, string.format(&quot;HTTP %d voor %s&quot;, response.StatusCode, url)
+		end
+		return response.Body
+	end
+
+	--- Haalt één bestand op: eerst raw (snel, geen limiet), dan de API.
+	local function fetchFile(repo, branch, path)
+		local body, err = httpGet(P.rawUrl(repo, branch, path), &quot;text/plain&quot;)
+		if body then
+			return body
+		end
+		local apiBody, apiErr = httpGet(P.apiContentsUrl(repo, branch, path), &quot;application/vnd.github.raw&quot;)
+		if apiBody then
+			return apiBody
+		end
+		return nil, tostring(err) .. &quot; / &quot; .. tostring(apiErr)
+	end
+
+	-- === GUI ===============================================================
+	local toolbar = plugin:CreateToolbar(&quot;REALITY 10001&quot;)
+	local button = toolbar:CreateButton(&quot;Sync van GitHub&quot;, &quot;Haal de nieuwste code uit de repo&quot;, &quot;rbxassetid://14978048121&quot;)
+
+	local widgetInfo = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, true, false, 420, 560, 380, 420)
+	local widget = plugin:CreateDockWidgetPluginGui(&quot;RealitySyncWidget&quot;, widgetInfo)
+	widget.Title = &quot;REALITY 10001 · GitHub Sync&quot;
+
+	local root = Instance.new(&quot;Frame&quot;)
+	root.Size = UDim2.fromScale(1, 1)
+	root.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
+	root.BorderSizePixel = 0
+	root.Parent = widget
+
+	local padding = Instance.new(&quot;UIPadding&quot;)
+	padding.PaddingTop = UDim.new(0, 12)
+	padding.PaddingBottom = UDim.new(0, 12)
+	padding.PaddingLeft = UDim.new(0, 12)
+	padding.PaddingRight = UDim.new(0, 12)
+	padding.Parent = root
+
+	local layout = Instance.new(&quot;UIListLayout&quot;)
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = root
+
+	local function label(text, size, bold)
+		local textLabel = Instance.new(&quot;TextLabel&quot;)
+		textLabel.Size = UDim2.new(1, 0, 0, size or 18)
+		textLabel.BackgroundTransparency = 1
+		textLabel.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham
+		textLabel.TextSize = 13
+		textLabel.TextColor3 = Color3.fromRGB(225, 232, 245)
+		textLabel.TextXAlignment = Enum.TextXAlignment.Left
+		textLabel.Text = text
+		textLabel.Parent = root
+		return textLabel
+	end
+
+	local function textBox(default, placeholder)
+		local box = Instance.new(&quot;TextBox&quot;)
+		box.Size = UDim2.new(1, 0, 0, 28)
+		box.BackgroundColor3 = Color3.fromRGB(34, 38, 48)
+		box.BorderSizePixel = 0
+		box.Font = Enum.Font.Code
+		box.TextSize = 12
+		box.TextColor3 = Color3.fromRGB(220, 230, 245)
+		box.PlaceholderText = placeholder
+		box.Text = default
+		box.ClearTextOnFocus = false
+		box.TextXAlignment = Enum.TextXAlignment.Left
+		box.Parent = root
+
+		local corner = Instance.new(&quot;UICorner&quot;)
+		corner.CornerRadius = UDim.new(0, 6)
+		corner.Parent = box
+		return box
+	end
+
+	local function button(text, color, order)
+		local btn = Instance.new(&quot;TextButton&quot;)
+		btn.Size = UDim2.new(1, 0, 0, 34)
+		btn.BackgroundColor3 = color
+		btn.BorderSizePixel = 0
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 14
+		btn.TextColor3 = Color3.fromRGB(16, 18, 22)
+		btn.Text = text
+		btn.LayoutOrder = order or 0
+		btn.Parent = root
+
+		local corner = Instance.new(&quot;UICorner&quot;)
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = btn
+		return btn
+	end
+
+	label(&quot;REALITY 10001 · GitHub → Studio&quot;, 22, true)
+	label(&quot;Repo (eigenaar/naam)&quot;, 14)
+	local repoBox = textBox(DEFAULTS.repo, &quot;Ven1x-cloud/just-a-new-one&quot;)
+	label(&quot;Branch&quot;, 14)
+	local branchBox = textBox(DEFAULTS.branch, &quot;main&quot;)
+
+	local dryRun = Instance.new(&quot;TextButton&quot;)
+	dryRun.Size = UDim2.new(1, 0, 0, 28)
+	dryRun.BackgroundColor3 = Color3.fromRGB(34, 38, 48)
+	dryRun.BorderSizePixel = 0
+	dryRun.Font = Enum.Font.Code
+	dryRun.TextSize = 12
+	dryRun.TextColor3 = Color3.fromRGB(180, 200, 225)
+	dryRun.Text = &quot;[ ] Alleen controleren (niets plaatsen)&quot;
+	dryRun.Parent = root
+
+	local syncButton = button(&quot;1. Sync nu&quot;, Color3.fromRGB(110, 200, 255), 1)
+	local worldButton = button(&quot;2. Maak spawn + lighting&quot;, Color3.fromRGB(150, 230, 160), 2)
+
+	local log = Instance.new(&quot;ScrollingFrame&quot;)
+	log.Size = UDim2.new(1, 0, 1, -330)
+	log.BackgroundColor3 = Color3.fromRGB(14, 16, 20)
+	log.BorderSizePixel = 0
+	log.ScrollBarThickness = 6
+	log.CanvasSize = UDim2.new(0, 0, 0, 0)
+	log.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	log.Parent = root
+
+	local logCorner = Instance.new(&quot;UICorner&quot;)
+	logCorner.CornerRadius = UDim.new(0, 6)
+	logCorner.Parent = log
+
+	local logPadding = Instance.new(&quot;UIPadding&quot;)
+	logPadding.PaddingTop = UDim.new(0, 8)
+	logPadding.PaddingLeft = UDim.new(0, 10)
+	logPadding.PaddingRight = UDim.new(0, 10)
+	logPadding.Parent = log
+
+	local logLayout = Instance.new(&quot;UIListLayout&quot;)
+	logLayout.Padding = UDim.new(0, 2)
+	logLayout.Parent = log
+
+	local function write(text, color)
+		local line = Instance.new(&quot;TextLabel&quot;)
+		line.Size = UDim2.new(1, 0, 0, 16)
+		line.BackgroundTransparency = 1
+		line.Font = Enum.Font.Code
+		line.TextSize = 12
+		line.TextColor3 = color or Color3.fromRGB(190, 205, 225)
+		line.TextXAlignment = Enum.TextXAlignment.Left
+		line.Text = text
+		line.Parent = log
+		print(&quot;[RealitySync] &quot; .. text)
+	end
+
+	-- === sync ==============================================================
+	local function ensureFolder(parent, name)
+		local existing = parent:FindFirstChild(name)
+		if existing then
+			return existing
+		end
+		local folder = Instance.new(&quot;Folder&quot;)
+		folder.Name = name
+		folder.Parent = parent
+		return folder
+	end
+
+	local function resolveParent(chain)
+		local node = game
+		for _, segment in ipairs(chain) do
+			-- eerst kijken of het al bestaat (StarterPlayerScripts is bijvoorbeeld
+			-- geen Service maar een kind van StarterPlayer)
+			local child = node:FindFirstChild(segment)
+			if child then
+				node = child
+			else
+				local ok, service = pcall(function()
+					return game:GetService(segment)
+				end)
+				if ok and service then
+					node = service
+				else
+					node = ensureFolder(node, segment)
+				end
+			end
+		end
+		return node
+	end
+
+	local function installOne(info, source, dry)
+		local parent = resolveParent(info.chain)
+		local existing = parent:FindFirstChild(info.name)
+
+		if existing then
+			if not existing:IsA(&quot;LuaSourceContainer&quot;) then
+				return &quot;conflict&quot;
+			end
+			if existing.Source == source then
+				return &quot;same&quot;
+			end
+			if not dry then
+				existing.Source = source
+			end
+			return &quot;updated&quot;
+		end
+
+		if dry then
+			return &quot;new&quot;
+		end
+
+		local instance = Instance.new(info.className)
+		instance.Name = info.name
+		instance.Source = source
+		instance.Parent = parent
+		return &quot;created&quot;
+	end
+
+	local function runSync()
+		local repo = repoBox.Text:gsub(&quot;%s&quot;, &quot;&quot;)
+		local branch = branchBox.Text:gsub(&quot;%s&quot;, &quot;&quot;)
+		local dry = dryRun.Text:find(&quot;%[x%]&quot;) ~= nil
+
+		for _, child in ipairs(log:GetChildren()) do
+			if child:IsA(&quot;TextLabel&quot;) then
+				child:Destroy()
+			end
+		end
+
+		write(&quot;manifest ophalen…&quot;, Color3.fromRGB(150, 200, 255))
+		local body, err = fetchFile(repo, branch, &quot;plugin/manifest.json&quot;)
+		if not body then
+			write(&quot;Mislukt: &quot; .. tostring(err), Color3.fromRGB(255, 120, 120))
+			write(&quot;Controleer of plugin/manifest.json in de repo staat.&quot;, Color3.fromRGB(255, 160, 120))
+			return
+		end
+
+		local ok, manifest = pcall(function()
+			return HttpService:JSONDecode(body)
+		end)
+		if not ok then
+			write(&quot;manifest.json is geen geldige JSON.&quot;, Color3.fromRGB(255, 120, 120))
+			return
+		end
+
+		local plan = P.planFromManifest(manifest)
+		if #plan == 0 then
+			write(&quot;Geen bestanden in het manifest.&quot;, Color3.fromRGB(255, 120, 120))
+			return
+		end
+
+		write(string.format(&quot;%d bestanden gevonden (versie %s)&quot;, #plan, tostring(manifest.version or &quot;?&quot;)),
+			Color3.fromRGB(150, 230, 170))
+
+		local stats = { created = 0, updated = 0, same = 0, conflict = 0, failed = 0 }
+		for i, info in ipairs(plan) do
+			local source, fetchErr = fetchFile(repo, branch, info.path)
+			if not source then
+				stats.failed = stats.failed + 1
+				write(string.format(&quot;✗ %s — %s&quot;, info.path, tostring(fetchErr)), Color3.fromRGB(255, 120, 120))
+			else
+				local result = installOne(info, source, dry)
+				stats[result] = (stats[result] or 0) + 1
+				local color = Color3.fromRGB(190, 205, 225)
+				if result == &quot;created&quot; then
+					color = Color3.fromRGB(150, 230, 170)
+				elseif result == &quot;updated&quot; then
+					color = Color3.fromRGB(255, 220, 130)
+				elseif result == &quot;conflict&quot; then
+					color = Color3.fromRGB(255, 140, 120)
+				end
+				local prefix = ({ created = &quot;+&quot;, updated = &quot;~&quot;, same = &quot;=&quot;, conflict = &quot;!&quot;, failed = &quot;x&quot; })[result] or &quot;?&quot;
+				write(string.format(&quot;%s %s  (%s)&quot;, prefix, info.path, result), color)
+			end
+			if i % 5 == 0 then
+				task.wait() -- Studio blijft ademen
+			end
+		end
+
+		write(&quot;&quot;, Color3.fromRGB(0, 0, 0))
+		write(string.format(
+			&quot;Klaar: %d nieuw, %d bijgewerkt, %d ongewijzigd, %d conflicten, %d fouten.%s&quot;,
+			stats.created, stats.updated, stats.same, stats.conflict, stats.failed,
+			dry and &quot;  (dry-run: niets geplaatst)&quot; or &quot;&quot;
+		), Color3.fromRGB(150, 230, 170))
+		if stats.conflict &gt; 0 then
+			write(&quot;Let op: een bestaand object met die naam is geen script (bv. een Folder).&quot;,
+				Color3.fromRGB(255, 190, 120))
+		end
+	end
+
+	-- === wereld-hulpje =====================================================
+	local function makeWorld()
+		local workspaceService = game:GetService(&quot;Workspace&quot;)
+		local lighting = game:GetService(&quot;Lighting&quot;)
+
+		local spawn = workspaceService:FindFirstChildOfClass(&quot;SpawnLocation&quot;)
+		if not spawn then
+			spawn = Instance.new(&quot;SpawnLocation&quot;)
+			spawn.Name = &quot;Spawn&quot;
+			spawn.Size = Vector3.new(60, 1, 60)
+			spawn.Position = Vector3.new(0, 0, 0)
+			spawn.Anchored = true
+			spawn.Neutral = true
+			spawn.Material = Enum.Material.Neon
+			spawn.Color = Color3.fromRGB(90, 120, 255)
+			spawn.Parent = workspaceService
+			write(&quot;+ SpawnLocation op (0,0,0)&quot;, Color3.fromRGB(150, 230, 170))
+		else
+			write(&quot;= SpawnLocation bestaat al&quot;, Color3.fromRGB(190, 205, 225))
+		end
+
+		lighting.ClockTime = 14.5
+		lighting.Brightness = 2.4
+		lighting.GlobalShadows = true
+		lighting.EnvironmentDiffuseScale = 0.45
+		write(&quot;+ Lighting ingesteld (14:30, helder)&quot;, Color3.fromRGB(150, 230, 170))
+
+		write(&quot;Klaar. Druk op Play; de server bouwt zelf de chunk-wereld.&quot;, Color3.fromRGB(150, 200, 255))
+	end
+
+	dryRun.MouseButton1Click:Connect(function()
+		if dryRun.Text:find(&quot;%[x%]&quot;) then
+			dryRun.Text = &quot;[ ] Alleen controleren (niets plaatsen)&quot;
+		else
+			dryRun.Text = &quot;[x] Alleen controleren (niets plaatsen)&quot;
+		end
+	end)
+
+	syncButton.MouseButton1Click:Connect(function()
+		syncButton.Text = &quot;Bezig…&quot;
+		local ok, err = pcall(runSync)
+		if not ok then
+			write(&quot;Fout: &quot; .. tostring(err), Color3.fromRGB(255, 120, 120))
+		end
+		syncButton.Text = &quot;1. Sync nu&quot;
+	end)
+
+	worldButton.MouseButton1Click:Connect(function()
+		local ok, err = pcall(makeWorld)
+		if not ok then
+			write(&quot;Fout: &quot; .. tostring(err), Color3.fromRGB(255, 120, 120))
+		end
+	end)
+
+	button.Click:Connect(function()
+		widget.Enabled = not widget.Enabled
+	end)
+
+	write(&quot;Klaar om te syncen.&quot;, Color3.fromRGB(150, 200, 255))
+	write(&quot;Repo: &quot; .. DEFAULTS.repo, Color3.fromRGB(150, 165, 190))
+	write(&quot;Branch: &quot; .. DEFAULTS.branch, Color3.fromRGB(150, 165, 190))
+
+	end) -- pcall
+
+	if not okSetup then
+		warn(&quot;[RealitySync] kon de GUI niet opbouwen: &quot; .. tostring(setupError))
+	else
+		print(&quot;[RealitySync] klaar. Toolbar &#x27;REALITY 10001&#x27; → knop &#x27;Sync van GitHub&#x27;.&quot;)
+	end
+end
+
+return P
+</ProtectedString>
+			<bool name="Disabled">false</bool>
+			<bool name="Archivable">true</bool>
+		</Properties>
+	</Item>
+</roblox>
