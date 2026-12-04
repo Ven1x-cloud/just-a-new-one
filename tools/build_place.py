@@ -141,7 +141,11 @@ TARGETS = {
     "ReplicatedStorage": replicated,
     "ServerScriptService": server,
     "StarterPlayer": starter_player,
-    "StarterPlayerScripts": starter_scripts,
+}
+
+# Bestaande services die al een echte Instance hebben (geen Folder maken!)
+EXISTING = {
+    ("StarterPlayer", "/StarterPlayerScripts"): starter_scripts,
 }
 
 folders = {}
@@ -153,9 +157,13 @@ for entry in files:
         path_key += "/" + segment
         key = (entry["chain"][0], path_key)
         if key not in folders:
-            folder = Node("Folder", segment)
-            parent.add(folder)
-            folders[key] = folder
+            existing = EXISTING.get(key)
+            if existing is not None:
+                folders[key] = existing
+            else:
+                folder = Node("Folder", segment)
+                parent.add(folder)
+                folders[key] = folder
         parent = folders[key]
 
     script = Node(entry["class"], entry["name"])

@@ -26,6 +26,8 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.shared.Config)
 local Remotes = require(ReplicatedStorage.shared.Remotes)
 
+print("[RealityBar] client gestart")
+
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 

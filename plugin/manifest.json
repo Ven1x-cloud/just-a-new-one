@@ -2,38 +2,44 @@
   "name": "reality-10001",
   "version": "1.0.0",
   "generated": "tools/gen_manifest.py",
-  "fileCount": 29,
-  "totalLines": 15408,
+  "fileCount": 30,
+  "totalLines": 15559,
   "files": [
     {
+      "path": "src/client/Boot.client.lua",
+      "bytes": 3167,
+      "lines": 107,
+      "sha1": "3a9dd1ba356c"
+    },
+    {
       "path": "src/client/Hud.client.lua",
-      "bytes": 6641,
-      "lines": 215,
-      "sha1": "3bd962e6eefd"
+      "bytes": 6672,
+      "lines": 217,
+      "sha1": "dfa84230b7ba"
     },
     {
       "path": "src/client/Iq.client.lua",
-      "bytes": 7384,
-      "lines": 247,
-      "sha1": "a98263462728"
+      "bytes": 7414,
+      "lines": 249,
+      "sha1": "adba1d521442"
     },
     {
       "path": "src/client/Parkour.client.lua",
-      "bytes": 4858,
-      "lines": 163,
-      "sha1": "85762918f3bb"
+      "bytes": 4893,
+      "lines": 165,
+      "sha1": "3d96b177b49e"
     },
     {
       "path": "src/client/RealityBar.client.lua",
-      "bytes": 12760,
-      "lines": 428,
-      "sha1": "b7c2528fb060"
+      "bytes": 12798,
+      "lines": 430,
+      "sha1": "7fdb3cf585f1"
     },
     {
       "path": "src/server/Main.server.lua",
-      "bytes": 4336,
-      "lines": 136,
-      "sha1": "c39700b43e49"
+      "bytes": 4951,
+      "lines": 160,
+      "sha1": "41bcf910c2b8"
     },
     {
       "path": "src/server/Systems/Effects.lua",
@@ -145,9 +151,9 @@
     },
     {
       "path": "src/shared/Config.lua",
-      "bytes": 3873,
-      "lines": 102,
-      "sha1": "4207d396ecec"
+      "bytes": 4279,
+      "lines": 114,
+      "sha1": "0670be9e2b09"
     },
     {
       "path": "src/shared/Fuzzy.lua",

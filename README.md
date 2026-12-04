@@ -51,6 +51,8 @@ Volledige uitleg en probleemoplossing: [`plugin/README.md`](plugin/README.md)
 python3 tools/build_word_database.py   # WORDS_*.md -> WordDatabase.lua
 python3 tools/test_fuzzy.py            # typo-tolerantie testen
 python3 tools/gen_manifest.py          # plugin/manifest.json verversen
+python3 tools/build_place.py          # place/Reality10001.rbxlx opnieuw bouwen
+./tools/test_all.sh                    # alle tests in één keer
 rojo serve                             # of: Rojo -> Connect in Studio
 ```
 

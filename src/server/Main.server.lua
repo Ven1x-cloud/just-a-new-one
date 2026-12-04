@@ -27,12 +27,26 @@ local PlayerState = require(script.Parent.Systems.PlayerState)
 local Effects = require(script.Parent.Systems.Effects)
 local RealityBar = require(script.Parent.Systems.RealityBar)
 
+-- Kleine helper: elke opstartstap print zijn naam, zodat de Output altijd
+-- laat zien waar het misgaat in plaats van stil te blijven.
+local function stage(name, fn)
+	local ok, result = pcall(fn)
+	if ok then
+		print("[Boot] " .. name .. " ✓")
+		return result
+	end
+	warn("[Boot] " .. name .. " ✗  " .. tostring(result))
+	return nil
+end
+
 -- === 1. remotes ============================================================
-Remotes.initServer()
+stage("1/7 remotes aanmaken", function()
+	Remotes.initServer()
+end)
 
 -- === 2. seed ===============================================================
 local serverSeed = Seed.get()
-print(string.format("[Wereld] ServerSeed = %d", serverSeed))
+print(string.format("[Boot] ServerSeed = %d", serverSeed))
 
 -- === 3. spawn + safezone ==================================================
 local spawnLocation = Workspace:FindFirstChildOfClass("SpawnLocation")
@@ -48,8 +62,10 @@ if not spawnLocation then
 	spawnLocation.Parent = Workspace
 end
 
-local safeZone = SafeZone.new(Vector3.new(0, 6, 0), Workspace)
-print(string.format("[Wereld] Spawn safezone: %d studs, 0 schade", Config.World.spawnSafezoneRadius))
+local safeZone = stage("3/7 spawn + safezone", function()
+	return SafeZone.new(Vector3.new(0, 6, 0), Workspace)
+end)
+print(string.format("[Boot] safezone: %d studs, 0 schade", Config.World.spawnSafezoneRadius))
 
 -- === 4. chunks =============================================================
 local chunkFolder = Workspace:FindFirstChild("Chunks")
@@ -59,7 +75,9 @@ if not chunkFolder then
 	chunkFolder.Parent = Workspace
 end
 
-local streamer = ChunkStreamer.new(chunkFolder)
+local streamer = stage("4/7 chunk-streamer", function()
+	return ChunkStreamer.new(chunkFolder)
+end)
 
 -- === 5. spelers ============================================================
 Players.PlayerAdded:Connect(function(player)
@@ -96,8 +114,12 @@ end
 PlayerState.startClock()
 
 -- === 6. effects + reality bar =============================================
-Effects.init()
-RealityBar.init()
+stage("6/7 effect-handlers", function()
+	Effects.init()
+end)
+stage("7/7 Reality Bar + woorden-database", function()
+	RealityBar.init()
+end)
 
 -- === 7. hoofdlus ==========================================================
 local sweepClock = 0
@@ -110,7 +132,9 @@ RunService.Heartbeat:Connect(function(dt)
 			positions[#positions + 1] = hrp.Position
 		end
 	end
-	streamer:update(positions)
+	if streamer then
+		streamer:update(positions)
+	end
 
 	sweepClock = sweepClock + dt
 	if sweepClock >= 1 then

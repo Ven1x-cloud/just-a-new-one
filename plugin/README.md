@@ -91,6 +91,20 @@ gebouwen, voertuigen en GUI's worden in code gemaakt.
 
 ---
 
+## Wat er in deze versie gefixt is
+
+| Bug | Gevolg | Fix |
+|---|---|---|
+| `local button` werd twee keer gebruikt (toolbar-knop én UI-hulpje) | plugin crashte op `button.Click` → leeg paneel | hulpje heet nu `makeButton`, toolbar-knop `toolbarButton` |
+| LocalScripts stonden in een **Folder** die `StarterPlayerScripts` heette | client-scripts draaiden nooit → geen GUI | place-generator gebruikt nu de echte StarterPlayerScripts |
+| `Enum.Font.GothamMedium` bestaat niet in elke Studio-versie | hele GUI-builder kon crashen | `safeFont()` met fallback in `Config.lua` |
+
+Beide fouten worden nu automatisch getest:
+`tools/test_plugin_runtime.py` (start de plugin met een nagebootste Studio) en
+`tools/test_place.py` (controleert de scriptstructuur).
+
+---
+
 ## Problemen oplossen
 
 | Verschijnsel | Oorzaak | Oplossing |
@@ -101,7 +115,8 @@ gebouwen, voertuigen en GUI's worden in code gemaakt.
 | `Mislukt: HttpService…` | HTTP-aanvragen uit | Game Settings → Security → Allow HTTP Requests |
 | `conflict` bij een bestand | er staat al iets met die naam dat geen script is | Dat object hernoemen of verwijderen |
 | Alles `=` maar niets gebeurt | je bent niet op **Play** gegaan | Op Play drukken: scripts draaien alleen in een sessie |
-| Wereld is leeg bij Play | chunks streamen per frame | 1-2 seconden wachten; check Output op `[Wereld] ServerSeed` |
+| Wereld is leeg bij Play | chunks streamen per frame | 1-2 seconden wachten; check Output op `[Boot] ServerSeed` |
+| Geen GUI tijdens Play | client-scripts draaien niet | kijk naar de rode balk met de foutmelding (Boot-diagnose) en naar `[Client]` in Output |
 
 ---
 

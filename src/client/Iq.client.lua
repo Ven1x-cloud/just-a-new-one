@@ -20,6 +20,8 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.shared.Config)
 local UI = Config.UI
 
+print("[Iq] client gestart")
+
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 

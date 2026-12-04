@@ -84,6 +84,18 @@ Config.Movement = {
 }
 
 -- === UI ====================================================================
+-- Fonts veilig opvragen: niet elke Studio-versie kent elk Enum.Font-lid.
+-- Zonder deze guard crasht de hele GUI-builder op een onbekende fontnaam.
+local function safeFont(name, fallback)
+	local ok, value = pcall(function()
+		return Enum.Font[name]
+	end)
+	if ok and value then
+		return value
+	end
+	return fallback or Enum.Font.Gotham
+end
+
 Config.UI = {
 	accent = Color3.fromRGB(90, 200, 255),
 	accentWarm = Color3.fromRGB(255, 150, 70),
@@ -93,9 +105,9 @@ Config.UI = {
 	panelLight = Color3.fromRGB(28, 32, 42),
 	text = Color3.fromRGB(235, 240, 250),
 	textDim = Color3.fromRGB(150, 160, 180),
-	font = Enum.Font.GothamMedium,
-	fontBold = Enum.Font.GothamBold,
-	mono = Enum.Font.Code,
+	font = safeFont("GothamMedium", safeFont("Gotham")),
+	fontBold = safeFont("GothamBold", safeFont("Gotham")),
+	mono = safeFont("Code", safeFont("Gotham")),
 }
 
 return Config

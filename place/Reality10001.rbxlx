@@ -219,6 +219,18 @@ Config.Movement = {
 }
 
 -- === UI ====================================================================
+-- Fonts veilig opvragen: niet elke Studio-versie kent elk Enum.Font-lid.
+-- Zonder deze guard crasht de hele GUI-builder op een onbekende fontnaam.
+local function safeFont(name, fallback)
+	local ok, value = pcall(function()
+		return Enum.Font[name]
+	end)
+	if ok and value then
+		return value
+	end
+	return fallback or Enum.Font.Gotham
+end
+
 Config.UI = {
 	accent = Color3.fromRGB(90, 200, 255),
 	accentWarm = Color3.fromRGB(255, 150, 70),
@@ -228,9 +240,9 @@ Config.UI = {
 	panelLight = Color3.fromRGB(28, 32, 42),
 	text = Color3.fromRGB(235, 240, 250),
 	textDim = Color3.fromRGB(150, 160, 180),
-	font = Enum.Font.GothamMedium,
-	fontBold = Enum.Font.GothamBold,
-	mono = Enum.Font.Code,
+	font = safeFont(&quot;GothamMedium&quot;, safeFont(&quot;Gotham&quot;)),
+	fontBold = safeFont(&quot;GothamBold&quot;, safeFont(&quot;Gotham&quot;)),
+	mono = safeFont(&quot;Code&quot;, safeFont(&quot;Gotham&quot;)),
 }
 
 return Config
@@ -11522,12 +11534,26 @@ local PlayerState = require(script.Parent.Systems.PlayerState)
 local Effects = require(script.Parent.Systems.Effects)
 local RealityBar = require(script.Parent.Systems.RealityBar)
 
+-- Kleine helper: elke opstartstap print zijn naam, zodat de Output altijd
+-- laat zien waar het misgaat in plaats van stil te blijven.
+local function stage(name, fn)
+	local ok, result = pcall(fn)
+	if ok then
+		print(&quot;[Boot] &quot; .. name .. &quot; ✓&quot;)
+		return result
+	end
+	warn(&quot;[Boot] &quot; .. name .. &quot; ✗  &quot; .. tostring(result))
+	return nil
+end
+
 -- === 1. remotes ============================================================
-Remotes.initServer()
+stage(&quot;1/7 remotes aanmaken&quot;, function()
+	Remotes.initServer()
+end)
 
 -- === 2. seed ===============================================================
 local serverSeed = Seed.get()
-print(string.format(&quot;[Wereld] ServerSeed = %d&quot;, serverSeed))
+print(string.format(&quot;[Boot] ServerSeed = %d&quot;, serverSeed))
 
 -- === 3. spawn + safezone ==================================================
 local spawnLocation = Workspace:FindFirstChildOfClass(&quot;SpawnLocation&quot;)
@@ -11543,8 +11569,10 @@ if not spawnLocation then
 	spawnLocation.Parent = Workspace
 end
 
-local safeZone = SafeZone.new(Vector3.new(0, 6, 0), Workspace)
-print(string.format(&quot;[Wereld] Spawn safezone: %d studs, 0 schade&quot;, Config.World.spawnSafezoneRadius))
+local safeZone = stage(&quot;3/7 spawn + safezone&quot;, function()
+	return SafeZone.new(Vector3.new(0, 6, 0), Workspace)
+end)
+print(string.format(&quot;[Boot] safezone: %d studs, 0 schade&quot;, Config.World.spawnSafezoneRadius))
 
 -- === 4. chunks =============================================================
 local chunkFolder = Workspace:FindFirstChild(&quot;Chunks&quot;)
@@ -11554,7 +11582,9 @@ if not chunkFolder then
 	chunkFolder.Parent = Workspace
 end
 
-local streamer = ChunkStreamer.new(chunkFolder)
+local streamer = stage(&quot;4/7 chunk-streamer&quot;, function()
+	return ChunkStreamer.new(chunkFolder)
+end)
 
 -- === 5. spelers ============================================================
 Players.PlayerAdded:Connect(function(player)
@@ -11591,8 +11621,12 @@ end
 PlayerState.startClock()
 
 -- === 6. effects + reality bar =============================================
-Effects.init()
-RealityBar.init()
+stage(&quot;6/7 effect-handlers&quot;, function()
+	Effects.init()
+end)
+stage(&quot;7/7 Reality Bar + woorden-database&quot;, function()
+	RealityBar.init()
+end)
 
 -- === 7. hoofdlus ==========================================================
 local sweepClock = 0
@@ -11605,7 +11639,9 @@ RunService.Heartbeat:Connect(function(dt)
 			positions[#positions + 1] = hrp.Position
 		end
 	end
-	streamer:update(positions)
+	if streamer then
+		streamer:update(positions)
+	end
 
 	sweepClock = sweepClock + dt
 	if sweepClock &gt;= 1 then
@@ -14529,11 +14565,118 @@ return TerrainGenerator
 			<Properties>
 				<string name="Name">StarterPlayerScripts</string>
 			</Properties>
-		</Item>
-		<Item class="Folder" referent="RBX00000007">
-			<Properties>
-				<string name="Name">StarterPlayerScripts</string>
-			</Properties>
+			<Item class="LocalScript" referent="RBX00000007">
+				<Properties>
+					<string name="Name">Boot</string>
+					<ProtectedString name="Source">--[[
+	Boot.client.lua  —  Zichtbare diagnoise op de client
+
+	Waarom: als er iets misgaat in een LocalScript zie je meestal niets: geen
+	GUI, geen melding. Deze module:
+	  1. print &quot;[Client] boot&quot; zodra de client start
+	  2. luistert naar LogService (fouten van andere scripts)
+	  3. controleert na 3 seconden of de GUI&#x27;s echt bestaan
+	  4. zo niet: toont een rode balk met de eerste foutmelding
+
+	Zo weet je meteen of het probleem bij de server, de client of de place zit.
+]]
+
+local Players = game:GetService(&quot;Players&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+local LogService = game:GetService(&quot;LogService&quot;)
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild(&quot;PlayerGui&quot;)
+
+print(&quot;[Client] boot — LocalScripts draaien&quot;)
+
+local errors = {}
+
+LogService.MessageOut:Connect(function(message, messageType)
+	if messageType == Enum.MessageType.MessageError then
+		table.insert(errors, message)
+		if #errors &gt; 6 then
+			table.remove(errors, 1)
+		end
+	end
+end)
+
+local function makeBanner(text)
+	local gui = Instance.new(&quot;ScreenGui&quot;)
+	gui.Name = &quot;BootDiagnostics&quot;
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 999
+	gui.IgnoreGuiInset = true
+	gui.Parent = playerGui
+
+	local frame = Instance.new(&quot;Frame&quot;)
+	frame.Name = &quot;Banner&quot;
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Position = UDim2.new(0.5, 0, 0, 8)
+	frame.Size = UDim2.fromOffset(640, 92)
+	frame.BackgroundColor3 = Color3.fromRGB(120, 24, 24)
+	frame.BackgroundTransparency = 0.05
+	frame.BorderSizePixel = 0
+	frame.Parent = gui
+
+	local corner = Instance.new(&quot;UICorner&quot;)
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = frame
+
+	local title = Instance.new(&quot;TextLabel&quot;)
+	title.Size = UDim2.new(1, -20, 0, 24)
+	title.Position = UDim2.fromOffset(10, 6)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBold
+	title.TextSize = 16
+	title.TextColor3 = Color3.fromRGB(255, 235, 235)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Text = &quot;REALITY 10001 — client startte niet goed&quot;
+	title.Parent = frame
+
+	local body = Instance.new(&quot;TextLabel&quot;)
+	body.Size = UDim2.new(1, -20, 0, 56)
+	body.Position = UDim2.fromOffset(10, 30)
+	body.BackgroundTransparency = 1
+	body.Font = Enum.Font.Code
+	body.TextSize = 12
+	body.TextColor3 = Color3.fromRGB(255, 210, 210)
+	body.TextWrapped = true
+	body.TextXAlignment = Enum.TextXAlignment.Left
+	body.TextYAlignment = Enum.TextYAlignment.Top
+	body.Text = text
+	body.Parent = frame
+
+	return gui
+end
+
+task.delay(3, function()
+	local bar = playerGui:FindFirstChild(&quot;RealityBarGui&quot;)
+	local hud = playerGui:FindFirstChild(&quot;HudGui&quot;)
+
+	if bar and hud then
+		print(&quot;[Client] GUI&#x27;s gevonden: RealityBarGui + HudGui ✓&quot;)
+		return
+	end
+
+	local details = {
+		&quot;RealityBarGui: &quot; .. (bar and &quot;aanwezig&quot; or &quot;ONTBREEKT&quot;),
+		&quot;HudGui: &quot; .. (hud and &quot;aanwezig&quot; or &quot;ONTBREEKT&quot;),
+	}
+	if ReplicatedStorage:FindFirstChild(&quot;shared&quot;) == nil then
+		table.insert(details, &quot;ReplicatedStorage.shared ONTBREEKT (scripts niet geplaatst?)&quot;)
+	end
+	if #errors &gt; 0 then
+		table.insert(details, &quot;Eerste fout: &quot; .. errors[1])
+	end
+
+	local message = table.concat(details, &quot;\n&quot;)
+	warn(&quot;[Client] &quot; .. message:gsub(&quot;\n&quot;, &quot; | &quot;))
+	makeBanner(message)
+end)
+</ProtectedString>
+				</Properties>
+			</Item>
 			<Item class="LocalScript" referent="RBX00000008">
 				<Properties>
 					<string name="Name">Hud</string>
@@ -14554,6 +14697,8 @@ local RunService = game:GetService(&quot;RunService&quot;)
 
 local Config = require(ReplicatedStorage.shared.Config)
 local Remotes = require(ReplicatedStorage.shared.Remotes)
+
+print(&quot;[Hud] client gestart&quot;)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild(&quot;PlayerGui&quot;)
@@ -14778,6 +14923,8 @@ local Workspace = game:GetService(&quot;Workspace&quot;)
 
 local Config = require(ReplicatedStorage.shared.Config)
 local UI = Config.UI
+
+print(&quot;[Iq] client gestart&quot;)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild(&quot;PlayerGui&quot;)
@@ -15032,6 +15179,8 @@ local RunService = game:GetService(&quot;RunService&quot;)
 local Config = require(ReplicatedStorage.shared.Config)
 local M = Config.Movement
 
+print(&quot;[Parkour] client gestart&quot;)
+
 local player = Players.LocalPlayer
 
 local mode = &quot;normal&quot;
@@ -15204,6 +15353,8 @@ local RunService = game:GetService(&quot;RunService&quot;)
 
 local Config = require(ReplicatedStorage.shared.Config)
 local Remotes = require(ReplicatedStorage.shared.Remotes)
+
+print(&quot;[RealityBar] client gestart&quot;)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild(&quot;PlayerGui&quot;)

@@ -21,6 +21,8 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.shared.Config)
 local M = Config.Movement
 
+print("[Parkour] client gestart")
+
 local player = Players.LocalPlayer
 
 local mode = "normal"

@@ -148,6 +148,7 @@ if plugin ~= nil and game ~= nil then
 	print(&quot;[RealitySync] plugin geladen — GUI wordt opgebouwd…&quot;)
 
 	local okSetup, setupError = pcall(function()
+	print(&quot;[RealitySync] stap 1/4: toolbar&quot;)
 
 	local HttpService = game:GetService(&quot;HttpService&quot;)
 
@@ -195,12 +196,15 @@ if plugin ~= nil and game ~= nil then
 
 	-- === GUI ===============================================================
 	local toolbar = plugin:CreateToolbar(&quot;REALITY 10001&quot;)
-	local button = toolbar:CreateButton(&quot;Sync van GitHub&quot;, &quot;Haal de nieuwste code uit de repo&quot;, &quot;rbxassetid://14978048121&quot;)
+	local toolbarButton = toolbar:CreateButton(&quot;Sync van GitHub&quot;, &quot;Haal de nieuwste code uit de repo&quot;, &quot;rbxassetid://14978048121&quot;)
 
 	local widgetInfo = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, true, false, 420, 560, 380, 420)
+	print(&quot;[RealitySync] stap 2/4: widget&quot;)
 	local widget = plugin:CreateDockWidgetPluginGui(&quot;RealitySyncWidget&quot;, widgetInfo)
+	widgetRef = widget
 	widget.Title = &quot;REALITY 10001 · GitHub Sync&quot;
 
+	print(&quot;[RealitySync] stap 3/4: GUI-elementen&quot;)
 	local root = Instance.new(&quot;Frame&quot;)
 	root.Size = UDim2.fromScale(1, 1)
 	root.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
@@ -252,7 +256,7 @@ if plugin ~= nil and game ~= nil then
 		return box
 	end
 
-	local function button(text, color, order)
+	local function makeButton(text, color, order)
 		local btn = Instance.new(&quot;TextButton&quot;)
 		btn.Size = UDim2.new(1, 0, 0, 34)
 		btn.BackgroundColor3 = color
@@ -286,8 +290,8 @@ if plugin ~= nil and game ~= nil then
 	dryRun.Text = &quot;[ ] Alleen controleren (niets plaatsen)&quot;
 	dryRun.Parent = root
 
-	local syncButton = button(&quot;1. Sync nu&quot;, Color3.fromRGB(110, 200, 255), 1)
-	local worldButton = button(&quot;2. Maak spawn + lighting&quot;, Color3.fromRGB(150, 230, 160), 2)
+	local syncButton = makeButton(&quot;1. Sync nu&quot;, Color3.fromRGB(110, 200, 255), 1)
+	local worldButton = makeButton(&quot;2. Maak spawn + lighting&quot;, Color3.fromRGB(150, 230, 160), 2)
 
 	local log = Instance.new(&quot;ScrollingFrame&quot;)
 	log.Size = UDim2.new(1, 0, 1, -330)
@@ -514,10 +518,11 @@ if plugin ~= nil and game ~= nil then
 		end
 	end)
 
-	button.Click:Connect(function()
+	toolbarButton.Click:Connect(function()
 		widget.Enabled = not widget.Enabled
 	end)
 
+	print(&quot;[RealitySync] stap 4/4: klaar&quot;)
 	write(&quot;Klaar om te syncen.&quot;, Color3.fromRGB(150, 200, 255))
 	write(&quot;Repo: &quot; .. DEFAULTS.repo, Color3.fromRGB(150, 165, 190))
 	write(&quot;Branch: &quot; .. DEFAULTS.branch, Color3.fromRGB(150, 165, 190))
@@ -526,6 +531,36 @@ if plugin ~= nil and game ~= nil then
 
 	if not okSetup then
 		warn(&quot;[RealitySync] kon de GUI niet opbouwen: &quot; .. tostring(setupError))
+		-- nooit een leeg paneel achterlaten: toon de fout in de widget zelf
+		local okFallback = pcall(function()
+			local info = DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, true, false, 420, 400, 380, 300)
+			local widget = widgetRef or plugin:CreateDockWidgetPluginGui(&quot;RealitySyncWidget&quot;, info)
+			widget.Title = &quot;RealitySync — fout&quot;
+			for _, child in ipairs(widget:GetChildren()) do
+				child:Destroy()
+			end
+			local frame = Instance.new(&quot;Frame&quot;)
+			frame.Size = UDim2.fromScale(1, 1)
+			frame.BackgroundColor3 = Color3.fromRGB(60, 20, 20)
+			frame.BorderSizePixel = 0
+			frame.Parent = widget
+
+			local text = Instance.new(&quot;TextLabel&quot;)
+			text.Size = UDim2.new(1, -20, 1, -20)
+			text.Position = UDim2.fromOffset(10, 10)
+			text.BackgroundTransparency = 1
+			text.Font = Enum.Font.Code
+			text.TextSize = 12
+			text.TextColor3 = Color3.fromRGB(255, 210, 210)
+			text.TextWrapped = true
+			text.TextXAlignment = Enum.TextXAlignment.Left
+			text.TextYAlignment = Enum.TextYAlignment.Top
+			text.Text = &quot;Plugin-fout:\n&quot; .. tostring(setupError)
+			text.Parent = frame
+		end)
+		if not okFallback then
+			warn(&quot;[RealitySync] kon ook het foutpaneel niet maken: &quot; .. tostring(setupError))
+		end
 	else
 		print(&quot;[RealitySync] klaar. Toolbar &#x27;REALITY 10001&#x27; → knop &#x27;Sync van GitHub&#x27;.&quot;)
 	end
