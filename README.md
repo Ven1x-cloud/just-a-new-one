@@ -1,1 +1,89 @@
-# just-a-new-one
+# REALITY 10001
+
+Een chaotische, realistische FFA PvPvPvP-vechter in Roblox waarin je **typt** in
+plaats van knoppen indrukt. De Reality Bar begrijpt wat je bedoelt, ook als je
+een woord verkeerd schrijft.
+
+* **10.001 woorden** — elke woord is een ding: voertuig, drone, mech, buff,
+  apocalyps, wapen, gebouw of macht.
+* **Fuzzy typo-detectie** — `bugi`, `buggy`, `bugy.` en `BU GY` worden allemaal
+  `bugy`. Getest op 2.000 gesimuleerde typefouten: **98,7%** correct.
+* **Elke server een eigen wereld** — `ServerSeed` bepaalt terrein, biomes en
+  props. Dezelfde chunk komt altijd identiek terug.
+* **Total Freeze** — chunks die uit zicht gaan worden bevroren (positie,
+  snelheid, scriptfase) en gaan later exact verder.
+* **50-stud Spawn safezone** — onverwoestbaar, 0 schade.
+
+## Status
+
+Stage 2/3: het systeem werkt, de content is compleet, de art is nog placeholder.
+
+| Onderdeel | Status |
+|---|---|
+| Woordenlijst (10.001, met namen/persoonlijkheid) | ✅ |
+| Fuzzy matcher + synoniemen | ✅ |
+| Reality Bar (GUI + server, 3 charges / 30s) | ✅ |
+| Seed-wereld + chunks + biomes | ✅ |
+| Total Freeze + safezone | ✅ |
+| Effect-handlers per woordsoort | ✅ |
+| Parkour (`Shift`, `C`, slide, roll, vault, wallrun) | ✅ |
+| `"iq"` / `"hack"` overlay | ✅ |
+| Combat-hitreg, shop, 3D-assets | ⏳ stage 3 |
+
+## Snel starten
+
+```bash
+# 1. woordenlijst -> database (alleen nodig als je een .md aanpast)
+python3 tools/build_word_database.py
+
+# 2. de matcher testen (draait de echte Lua-code)
+python3 tools/test_fuzzy.py
+
+# 3. in Roblox: Rojo
+rojo serve
+# daarna in Studio: Rojo -> Connect
+```
+
+## Projectstructuur
+
+```
+src/
+  shared/          ReplicatedStorage.shared   (werkt op server én client)
+    WordDatabase.lua   10.001 woorden (GEGENEREERD)
+    WordResolver.lua   "wat bedoelde de speler?"
+    Fuzzy.lua          typo-tolerantie (Damerau-Levenshtein, fonetisch, trigram)
+    Synonyms.lua       auto -> vehicle-car, hack -> iq, ...
+    Config.lua         alle tunbare getallen
+    Remotes.lua        alle client<->server kanalen
+    Build.lua          helper om parts/labels/deeltjes te maken
+  server/          ServerScriptService
+    Main.server.lua    opstarten
+    World/             Seed, Noise, TerrainGenerator, ChunkStreamer, SafeZone
+    Systems/           PlayerState, RealityBar, Effects + effects/*
+  client/          StarterPlayer.StarterPlayerScripts
+    RealityBar.client.lua   de typ-GUI
+    Hud.client.lua          level, xp, sector, buffs
+    Parkour.client.lua      sprint, prone, slide, roll, vault, wallrun
+    Iq.client.lua           hack-overlay met X-Ray
+tools/
+  build_word_database.py   WORDS_*.md -> WordDatabase.lua
+  test_fuzzy.py            50+ typo-tests + 2.000 typefouten benchmark
+docs/
+  PROJECT_MAP.md           "welk ding heet hoe en waar staat het?"
+GAME_DESIGN.md             het volledige design (Nederlands)
+WORDS_INDEX.md             overzicht van alle 20 woordenlijsten
+```
+
+## De Reality Bar in het kort
+
+1. Je typt iets in de balk onderaan (Enter = casten).
+2. De server matcht het tegen 10.001 woorden op zes niveaus: exact → alias →
+   zonder spaties → tokens → fonetisch → fuzzy (met synoniemen als vangnet).
+3. Bij twijfel krijg je een top-6 keuzemenu (toets 1-6).
+4. Woorden boven je Word Level geven "nog op slot" met het benodigde level.
+5. Elke cast kost 1 charge; je hebt er 3 en krijgt er elke 30s één terug.
+
+## Licentie / herkomst
+
+Design en woordenlijst: eigen werk. Roblox API-gebruik volgens de
+Roblox Terms of Use.

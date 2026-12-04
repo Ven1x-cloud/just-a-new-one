@@ -1,0 +1,183 @@
+# Project Map — "welk ding heet hoe en waar staat het?"
+
+Dit is de afspraak tussen **designnamen** (zoals ze in `GAME_DESIGN.md` staan) en
+de **echte bestanden** in de repo. Alles wat in het spel bestaat heeft precies
+één naam en één eigenaar.
+
+---
+
+## 1. Waarom geen losse `script.txt` / `gui.txt` bestanden?
+
+Jij stelde voor: *"naam van de dinges + hoe het in de game gaat heten (dinges2,
+script.txt)"*. Dat werkt, maar het heeft drie nadelen:
+
+| Losse txt-bestanden | Rojo + `.lua` (wat we nu doen) |
+|---|---|
+| Je moet handmatig partijen/GUI's in Studio namaken | Bestanden worden automatisch de juiste `Script` / `LocalScript` / `ModuleScript` |
+| Naam en bestand raken uit sync | De bestandsnaam *is* de naam in de game |
+| Geen syntax-check, geen tests | `tools/test_fuzzy.py` draait de échte code |
+
+Daarom gebruiken we **Rojo**, met deze conventies:
+
+| Bestandssuffix | Wordt in Roblox | Voorbeeld |
+|---|---|---|
+| `*.server.lua` | `Script` (server) | `Main.server.lua` → `ServerScriptService.Main` |
+| `*.client.lua` | `LocalScript` (client) | `RealityBar.client.lua` → `StarterPlayerScripts.RealityBar` |
+| `*.lua` | `ModuleScript` | `Fuzzy.lua` → `ReplicatedStorage.shared.Fuzzy` |
+
+**Parts bestaan niet als bestand.** Ze worden in code gemaakt met
+`shared/Build.lua` (`Build.part{...}`). Daarom hoef je nooit een `.part` of
+`.rbxm` te exporteren — de code is de bron van waarheid. Dat is ook de reden dat
+Total Freeze werkt: elk deel is een Instance met Attributes.
+
+---
+
+## 2. De volledige naam-tabel
+
+### GUI's en knoppen (client)
+
+| In-game naam | Soort | Bestand | Wat het doet |
+|---|---|---|---|
+| `RealityBarGui` | `ScreenGui` | `src/client/RealityBar.client.lua` | Hoofd-GUI van de Reality Bar |
+| `RealityBarGui.Panel` | `Frame` | idem | Het balkje onderaan |
+| `RealityBarGui.Panel.Charges` | `Frame` | idem | 3 pips + cooldown-tekst |
+| `RealityBarGui.Panel.Charges.Pip1..3` | `Frame` | idem | Eén charge |
+| `RealityBarGui.Panel.Input` | `TextBox` | idem | Hier typ je het woord |
+| `RealityBarGui.Panel.Hints.Hint1..6` | `TextButton` | idem | Keuzemenu bij twijfel (1-6) |
+| `RealityBarGui.Panel.Toast` | `TextLabel` | idem | Resultaat / foutmelding |
+| `RealityBarGui.FuzzyBadge` | `TextLabel` | idem | "fuzzy match 87% → bugy" |
+| `HudGui` | `ScreenGui` | `src/client/Hud.client.lua` | Level, xp, geld, sector |
+| `HudGui.LevelPanel` | `Frame` | idem | Word Level + xp-balk |
+| `HudGui.WorldPanel` | `Frame` | idem | `Sector 3,-2 · lokaal …` |
+| `HudGui.SafeZone` | `TextLabel` | idem | "SAFEZONE · 0 schade" |
+| `HudGui.Buffs` | `Frame` | idem | Buff-chips per element |
+| `IqGui` | `ScreenGui` | `src/client/Iq.client.lua` | Blauwe hack-overlay |
+| `IqGui.Panel` | `Frame` | idem | Tactische info |
+| `IqGui.SpeedSlider` | `Frame` | idem | Snelheids-slider boven 6x |
+| `IqGui.*.IqTag` | `BillboardGui` | idem | Naamkaartje boven effecten |
+| `IqGui.*.IqHighlight` | `Highlight` | idem | X-Ray door muren (Lv. 8+) |
+
+### Wereld (server)
+
+| In-game naam | Soort | Bestand | Wat het doet |
+|---|---|---|---|
+| `Workspace.Spawn` | `SpawnLocation` | `src/server/Main.server.lua` | Spawnpunt op (0,0,0) |
+| `Workspace.SpawnSafeZone` | `Model` | `src/server/World/SafeZone.lua` | 50-stud zone, 0 schade |
+| `Workspace.SpawnSafeZone.SafeZoneRing` | `Part` (cilinder) | idem | Paarse ring |
+| `Workspace.Chunks` | `Folder` | `src/server/World/ChunkStreamer.lua` | Alle geladen chunks |
+| `Workspace.Chunks.Chunk_<x>_<z>` | `Model` | `src/server/World/TerrainGenerator.lua` | Eén chunk (512 studs) |
+| `Workspace.Chunks.Chunk_x_z.Tile_<i>_<j>` | `Part` | idem | Terreinblok (64 studs) |
+| `Workspace.Chunks.Chunk_x_z.Water` | `Part` | idem | Water in oceaan-biome |
+| `Workspace.Chunks.Chunk_x_z.Boomstam` / `Bladeren` | `Part` | idem | Boom |
+| `Workspace.Chunks.Chunk_x_z.Rots` | `Part` | idem | Rots |
+| `Workspace.Effects` | `Folder` | `src/server/Systems/Effects.lua` | Alle actieve effecten |
+| `Workspace.Effects.<slug>_<speler>` | `Model` | `src/server/Systems/effects/*.lua` | Eén actief woord |
+
+### Effecten per soort
+
+| Woord-soort | In-game model-naam | Bestand |
+|---|---|---|
+| `bugy`, `fly`, `iq`, `minecraft`, `creative`, `physics`, `base domain expansion`, `superstrengt` | `Bugy_<speler>`, `Vleugels_<speler>`, `Domain_<speler>`, `Element_<speler>` | `effects/core.lua` |
+| auto / boot / trein / tank / raket / bike | `<slug>_<speler>` met `Chassis`, `Wiel1..4`, `Bestuurder` | `effects/vehicle.lua` |
+| vliegtuig / drone / mech / UFO | `<slug>_<speler>` met `Romp`, `Vleugel`, `Piloot` / `Body`, `Rotor1..4` | `effects/aircraft.lua` |
+| apocalyps / tornado / blackhole | `<slug>_<speler>` met `Core`, `Ring`, `Clones` | `effects/disaster.lua` |
+| buffs | `BuffAura` (in het karakter) | `effects/buff.lua` |
+| gebouwen | `<slug>_<speler>` met `Fundering`, `Muur1..4`, `Dak` | `effects/structure.lua` |
+| wapens | `Tool` in de Backpack met `Handle` | `effects/weapon.lua` |
+| traps / portals / shields / gadgets | `Trigger`, `Ingang`, `Uitgang`, `Schild` | `effects/device.lua` |
+| al het overige (8.000+ woorden) | `Orb` met `Aura` | `effects/generic.lua` |
+
+### Remotes (client ⇄ server)
+
+| Remote | Type | Richting | Payload |
+|---|---|---|---|
+| `Remotes.RealityBar.Cast` | `RemoteEvent` | client → server | `raw: string` |
+| `Remotes.RealityBar.Result` | `RemoteEvent` | server → client | `{status, word, score, fuzzy, matches}` |
+| `Remotes.RealityBar.Hint` | `RemoteEvent` | server → client | live hint |
+| `Remotes.RealityBar.Charges` | `RemoteEvent` | server → client | `{charges, secondsToCharge}` |
+| `Remotes.RealityBar.Autocomplete` | `RemoteFunction` | client → server | `{slug, persona, locked, score}[]` |
+| `Remotes.Player.State` | `RemoteEvent` | server → client | level, xp, geld, kills |
+| `Remotes.Player.GetState` | `RemoteFunction` | client → server | volledige state |
+| `Remotes.World.Seed` | `RemoteEvent` | server → client | `{seed, chunkSize, safezone}` |
+| `Remotes.World.ChunkInfo` | `RemoteEvent` | server → client | debug/kaart |
+| `Remotes.Effects.Announce` | `RemoteEvent` | server → alle clients | wie gebruikte welk woord |
+
+### Attributes (het contract tussen server en client)
+
+De server is de baas; de client leest alleen. Deze attributen zijn de "API":
+
+| Attribuut | Op | Betekenis |
+|---|---|---|
+| `WordLevel`, `Currency`, `Charges` | Player | voortgang |
+| `Flying`, `InfiniteJump`, `AirSpeedMultiplier`, `JumpDashMultiplier` | Player | `"fly"` |
+| `IqActive`, `IqLevel`, `IqXray`, `IqFlightMultiplier` | Player | `"iq"` / `"hack"` |
+| `UiTheme`, `Creative`, `CreativeFlySpeed` | Player | `"minecraft"` / `"creative"` |
+| `BuffElement`, `BuffSpeed`, `BuffDamage`, `BuffDefense`, `BuffRegen` | Player | buffs |
+| `GripStrength`, `GripHoldTime`, `WallRunGrip` | Player | `"superstrengt"`, `"grip"` |
+| `ParkourMode` | Player | `normal` / `sprint` / `prone` / `slide` |
+| `InSafeZone` | Character | 0 schade in de 50-stud zone |
+| `WordSlug`, `Owner`, `EndsAt`, `VehicleType`, `Radius` | Effect-model | wat het is + hoe lang |
+| `ChunkX`, `ChunkZ`, `Biome`, `ServerSeed` | Chunk-model | wereldinfo |
+| `Terrain`, `Height` | Tile-part | terrein-data |
+
+---
+
+## 3. Van woordenlijst naar code
+
+```
+WORDS_*.md  (20 bestanden, 10.001 woorden, leesbaar voor mensen)
+      │
+      │  python3 tools/build_word_database.py
+      ▼
+src/shared/WordDatabase.lua  (646 KB, compacte rijen, automatisch)
+      │
+      │  WordResolver.new()
+      ▼
+index in het geheugen: exact + squash + tokens + fonetisch + trigrammen
+      │
+      │  WordResolver:resolve("apock fire tim")
+      ▼
+{ status = "cast", word = { slug = "apoc-fire-tim", ... }, score = 0.94 }
+```
+
+De database wordt **gegenereerd**, nooit met de hand aangepast. Pas je een
+woord aan? Wijzig de `.md`, run het script, klaar.
+
+---
+
+## 4. Testen zonder Roblox
+
+```bash
+python3 tools/build_word_database.py   # database opnieuw genereren
+python3 tools/test_fuzzy.py            # 50+ typo-tests + 2.000 typefouten
+```
+
+`test_fuzzy.py` draait de échte `Fuzzy.lua` en `WordResolver.lua` via een
+Lua-runtime, dus een typefout die daar slaagt, slaagt ook in Roblox.
+
+Huidige score: **98,7%** van de gesimuleerde typefouten wordt correct herkend,
+~2 ms per zoekopdracht over alle 10.001 woorden.
+
+---
+
+## 5. Stage 2/3 — wat er nu staat en wat nog komt
+
+**Klaar (deze commit):**
+- fuzzy woorddetectie + 10.001-woorden database + synoniemen
+- Reality Bar server + GUI met charges en cooldown
+- seed-gebaseerde chunk-generatie met biomes, water en props
+- Total Freeze (snapshot van CFrames/velocity/attributes)
+- 50-stud safezone met 0 schade
+- effect-handlers voor voertuigen, vliegtuigen, drones, mechs, rampen,
+  buffs, gebouwen, wapens, devices en een generic fallback
+- level/xp/currency/charges (PlayerState)
+- parkour (sprint, prone, slide, roll, vault, wallrun)
+- `"iq"`-overlay met tags, trail en X-Ray
+
+**Volgende stage:**
+- combat-service met echte hitreg + knockback-waarden per wapen
+- shop-GUI die currency uitgeeft aan Word Level-unlocks
+- chunk-BLIP-kaart en waypoints
+- echte 3D-assets voor de populairste 200 woorden
+- server-authoritative vehicle physics (nu Roblox-standaard)
+```

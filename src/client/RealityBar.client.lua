@@ -1,0 +1,427 @@
+--[[
+	RealityBar.client.lua  —  De GUI die de speler ziet (en waar hij in typt)
+
+	Onderdelen (allemaal in code gebouwd, geen .rbxm):
+	  RealityBarGui (ScreenGui)
+	    └ Panel (Frame)
+	        ├ Charges (Frame met 3 pips + cooldown-ring)
+	        ├ Input (TextBox)          "typ hier..."
+	        ├ Hints (Frame met 6 rijen) suggesties, klikbaar of via 1-6
+	        └ Toast (TextLabel)        resultaat / "bedoelde je...?"
+	  FuzzyBadge (TextLabel)           verschijnt als de match fuzzy was
+
+	Gedrag:
+	  • Enter = casten
+	  • 1 t/m 6 = suggestie kiezen
+	  • Escape = sluiten
+	  • tijdens typen vraagt de client (debounced) om autocomplete
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.shared.Config)
+local Remotes = require(ReplicatedStorage.shared.Remotes)
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local castEvent = Remotes.get("RemoteEvent", "RealityBar/Cast")
+local resultEvent = Remotes.get("RemoteEvent", "RealityBar/Result")
+local chargesEvent = Remotes.get("RemoteEvent", "RealityBar/Charges")
+local stateEvent = Remotes.get("RemoteEvent", "Player/State")
+local autocomplete = Remotes.get("RemoteFunction", "RealityBar/Autocomplete")
+local announceEvent = Remotes.get("RemoteEvent", "Effects/Announce")
+
+local UI = Config.UI
+
+-- === GUI bouwen ============================================================
+local gui = Instance.new("ScreenGui")
+gui.Name = "RealityBarGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
+
+local panel = Instance.new("Frame")
+panel.Name = "Panel"
+panel.AnchorPoint = Vector2.new(0.5, 1)
+panel.Position = UDim2.new(0.5, 0, 1, -24)
+panel.Size = UDim2.fromOffset(520, 132)
+panel.BackgroundColor3 = UI.panel
+panel.BackgroundTransparency = 0.08
+panel.BorderSizePixel = 0
+panel.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 14)
+corner.Parent = panel
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = UI.accent
+stroke.Thickness = 1.5
+stroke.Transparency = 0.45
+stroke.Parent = panel
+
+-- charges
+local chargesFrame = Instance.new("Frame")
+chargesFrame.Name = "Charges"
+chargesFrame.Position = UDim2.fromOffset(16, 12)
+chargesFrame.Size = UDim2.fromOffset(180, 22)
+chargesFrame.BackgroundTransparency = 1
+chargesFrame.Parent = panel
+
+local pips = {}
+for i = 1, Config.RealityBar.maxCharges do
+	local pip = Instance.new("Frame")
+	pip.Name = "Pip" .. i
+	pip.Position = UDim2.fromOffset((i - 1) * 32, 0)
+	pip.Size = UDim2.fromOffset(26, 18)
+	pip.BackgroundColor3 = UI.accent
+	pip.BorderSizePixel = 0
+	pip.Parent = chargesFrame
+
+	local pipCorner = Instance.new("UICorner")
+	pipCorner.CornerRadius = UDim.new(0, 5)
+	pipCorner.Parent = pip
+
+	pips[i] = pip
+end
+
+local cooldownLabel = Instance.new("TextLabel")
+cooldownLabel.Name = "Cooldown"
+cooldownLabel.Position = UDim2.fromOffset(110, 0)
+cooldownLabel.Size = UDim2.fromOffset(120, 20)
+cooldownLabel.BackgroundTransparency = 1
+cooldownLabel.Font = UI.mono
+cooldownLabel.TextSize = 14
+cooldownLabel.TextColor3 = UI.textDim
+cooldownLabel.TextXAlignment = Enum.TextXAlignment.Left
+cooldownLabel.Text = ""
+cooldownLabel.Parent = chargesFrame
+
+-- level
+local levelLabel = Instance.new("TextLabel")
+levelLabel.Name = "Level"
+levelLabel.AnchorPoint = Vector2.new(1, 0)
+levelLabel.Position = UDim2.new(1, -16, 0, 10)
+levelLabel.Size = UDim2.fromOffset(260, 22)
+levelLabel.BackgroundTransparency = 1
+levelLabel.Font = UI.fontBold
+levelLabel.TextSize = 15
+levelLabel.TextColor3 = UI.text
+levelLabel.TextXAlignment = Enum.TextXAlignment.Right
+levelLabel.Text = "Word Level 0"
+levelLabel.Parent = panel
+
+-- input
+local input = Instance.new("TextBox")
+input.Name = "Input"
+input.Position = UDim2.fromOffset(16, 44)
+input.Size = UDim2.new(1, -32, 0, 42)
+input.BackgroundColor3 = UI.panelLight
+input.BorderSizePixel = 0
+input.Font = UI.fontBold
+input.TextSize = 20
+input.TextColor3 = UI.text
+input.PlaceholderText = "typ een woord…  (bugy, fly, tornado, apocalypse)"
+input.PlaceholderColor3 = UI.textDim
+input.Text = ""
+input.ClearTextOnFocus = false
+input.Parent = panel
+
+local inputCorner = Instance.new("UICorner")
+inputCorner.CornerRadius = UDim.new(0, 10)
+inputCorner.Parent = input
+
+local inputPadding = Instance.new("UIPadding")
+inputPadding.PaddingLeft = UDim.new(0, 14)
+inputPadding.PaddingRight = UDim.new(0, 14)
+inputPadding.Parent = input
+
+-- hints
+local hints = Instance.new("Frame")
+hints.Name = "Hints"
+hints.Position = UDim2.fromOffset(16, 92)
+hints.Size = UDim2.new(1, -32, 0, 0)
+hints.BackgroundTransparency = 1
+hints.ClipsDescendants = true
+hints.Parent = panel
+
+local hintsLayout = Instance.new("UIListLayout")
+hintsLayout.Padding = UDim.new(0, 4)
+hintsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+hintsLayout.Parent = hints
+
+-- toast
+local toast = Instance.new("TextLabel")
+toast.Name = "Toast"
+toast.AnchorPoint = Vector2.new(0.5, 1)
+toast.Position = UDim2.new(0.5, 0, 0, -8)
+toast.Size = UDim2.fromOffset(520, 26)
+toast.BackgroundTransparency = 1
+toast.Font = UI.font
+toast.TextSize = 15
+toast.TextColor3 = UI.text
+toast.TextTransparency = 1
+toast.Text = ""
+toast.Parent = panel
+
+-- fuzzy badge
+local fuzzyBadge = Instance.new("TextLabel")
+fuzzyBadge.Name = "FuzzyBadge"
+fuzzyBadge.AnchorPoint = Vector2.new(0.5, 1)
+fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -168)
+fuzzyBadge.Size = UDim2.fromOffset(280, 26)
+fuzzyBadge.BackgroundColor3 = UI.panelLight
+fuzzyBadge.BackgroundTransparency = 1
+fuzzyBadge.Font = UI.mono
+fuzzyBadge.TextSize = 13
+fuzzyBadge.TextColor3 = UI.accent
+fuzzyBadge.Text = ""
+fuzzyBadge.Parent = gui
+
+local fuzzyCorner = Instance.new("UICorner")
+fuzzyCorner.CornerRadius = UDim.new(0, 6)
+fuzzyCorner.Parent = fuzzyBadge
+
+-- === staat ================================================================
+local state = {
+	charges = Config.RealityBar.maxCharges,
+	maxCharges = Config.RealityBar.maxCharges,
+	wordLevel = 0,
+	xp = 0,
+	xpToNext = 100,
+	cooldown = 0,
+	suggestions = {},
+	selected = 0,
+	resultLock = 0,
+}
+
+local function refreshCharges()
+	for i, pip in ipairs(pips) do
+		local filled = i <= state.charges
+		pip.BackgroundColor3 = filled and UI.accent or UI.panelLight
+		pip.BackgroundTransparency = filled and 0 or 0.35
+	end
+	cooldownLabel.Text = state.cooldown > 0 and string.format("+1 in %.1fs", state.cooldown) or ""
+	cooldownLabel.TextColor3 = state.cooldown > 0 and UI.textDim or UI.ok
+end
+
+local function setToast(text, color, holdSeconds)
+	toast.Text = text
+	toast.TextColor3 = color or UI.text
+	toast.TextTransparency = 0
+	toast.Position = UDim2.new(0.5, 0, 0, -8)
+	TweenService:Create(toast, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
+	task.delay(holdSeconds or 3, function()
+		TweenService:Create(toast, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
+	end)
+end
+
+local function clearHints()
+	for _, child in ipairs(hints:GetChildren()) do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+	hints.Size = UDim2.new(1, -32, 0, 0)
+	panel.Size = UDim2.fromOffset(520, 132)
+end
+
+local function choose(index)
+	local suggestion = state.suggestions[index]
+	if not suggestion then
+		return
+	end
+	if suggestion.locked then
+		setToast(string.format("«%s» is nog op slot (Word Level %d)", suggestion.slug, suggestion.level), UI.danger)
+		return
+	end
+	input.Text = suggestion.slug
+	state.selected = index
+	local event = castEvent
+	if event then
+		event:FireServer(suggestion.slug)
+	end
+end
+
+local function renderHints(matches)
+	clearHints()
+	state.suggestions = matches or {}
+	if #state.suggestions == 0 then
+		return
+	end
+
+	for i, match in ipairs(state.suggestions) do
+		local row = Instance.new("TextButton")
+		row.Name = "Hint" .. i
+		row.Size = UDim2.new(1, 0, 0, 34)
+		row.BackgroundColor3 = UI.panelLight
+		row.BackgroundTransparency = 0.25
+		row.BorderSizePixel = 0
+		row.AutoButtonColor = true
+		row.Font = UI.font
+		row.TextSize = 14
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.TextColor3 = match.locked and UI.danger or UI.text
+		row.Text = string.format("  [%d]  %s   ·   %s%s", i, match.slug, match.persona or "",
+			match.locked and string.format("   🔒 Lv.%d", match.level) or "")
+		row.LayoutOrder = i
+		row.Parent = hints
+
+		local rowCorner = Instance.new("UICorner")
+		rowCorner.CornerRadius = UDim.new(0, 8)
+		rowCorner.Parent = row
+
+		row.MouseButton1Click:Connect(function()
+			choose(i)
+		end)
+	end
+
+	local height = math.min(#state.suggestions, 5) * 38
+	hints.Size = UDim2.new(1, -32, 0, height)
+	panel.Size = UDim2.fromOffset(520, 132 + height + 8)
+end
+
+-- === remote handlers ======================================================
+if resultEvent then
+	resultEvent.OnClientEvent:Connect(function(payload)
+		if payload.status == "cast" then
+			state.charges = math.max(0, state.charges - 1)
+			state.cooldown = Config.RealityBar.chargeRegen
+			refreshCharges()
+			clearHints()
+			input.Text = ""
+
+			local word = payload.word or {}
+			setToast(string.format("«%s»  %s", word.slug or "?", word.persona or ""), UI.ok, 2.5)
+
+			if payload.fuzzy then
+				fuzzyBadge.Text = string.format("fuzzy match  %.0f%%  →  %s", (payload.score or 0) * 100, word.slug or "?")
+				fuzzyBadge.BackgroundTransparency = 0.25
+				fuzzyBadge.TextTransparency = 0
+				task.delay(4, function()
+					TweenService:Create(fuzzyBadge, TweenInfo.new(0.6), {
+						BackgroundTransparency = 1,
+						TextTransparency = 1,
+					}):Play()
+				end)
+			end
+		elseif payload.status == "suggest" then
+			renderHints(payload.matches)
+			setToast("Bedoelde je een van deze? (1-6)", UI.accentWarm, 4)
+		elseif payload.status == "locked" then
+			setToast(payload.message or "Nog op slot.", UI.danger, 3)
+		elseif payload.status == "nocharge" then
+			setToast("Geen charges — wacht op je cooldown.", UI.danger, 2)
+			state.charges = 0
+			refreshCharges()
+		elseif payload.status == "error" then
+			setToast(payload.message or "Er ging iets mis.", UI.danger, 3)
+		else
+			setToast(payload.message or "Geen match.", UI.textDim, 2)
+		end
+	end)
+end
+
+if stateEvent then
+	stateEvent.OnClientEvent:Connect(function(data)
+		if data.kind == "sync" then
+			state.wordLevel = data.wordLevel or 0
+			state.charges = data.charges or state.charges
+			state.cooldown = data.secondsToCharge or 0
+			levelLabel.Text = string.format("Word Level %d   ·   xp %d/%d", state.wordLevel, data.xp or 0, data.xpToNext or 100)
+			refreshCharges()
+		elseif data.kind == "levelup" then
+			setToast(data.text, UI.ok, 4)
+		end
+	end)
+end
+
+if announceEvent then
+	announceEvent.OnClientEvent:Connect(function(data)
+		if data.playerName ~= player.Name then
+			setToast(string.format("%s gebruikte «%s»", data.playerName, data.slug), UI.danger, 2.5)
+		end
+	end)
+end
+
+-- === invoer ===============================================================
+local lastQuery = ""
+local debounceToken = 0
+
+input:GetPropertyChangedSignal("Text"):Connect(function()
+	if state.resultLock > os.clock() then
+		return
+	end
+	local text = input.Text
+	if text == lastQuery then
+		return
+	end
+	lastQuery = text
+	if #text < Config.RealityBar.hintAfterChars then
+		clearHints()
+		return
+	end
+	debounceToken = debounceToken + 1
+	local myToken = debounceToken
+	task.delay(Config.RealityBar.typingDebounce, function()
+		if myToken ~= debounceToken then
+			return
+		end
+		if autocomplete then
+			local ok, matches = pcall(function()
+				return autocomplete:InvokeServer(text)
+			end)
+			if ok and matches then
+				renderHints(matches)
+			end
+		end
+	end)
+end)
+
+input.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		local text = input.Text
+		if text ~= "" and castEvent then
+			castEvent:FireServer(text)
+			state.resultLock = os.clock() + Config.RealityBar.castLockout
+		end
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(inputObject, processed)
+	if processed then
+		return
+	end
+	if inputObject.KeyCode == Enum.KeyCode.One then
+		choose(1)
+	elseif inputObject.KeyCode == Enum.KeyCode.Two then
+		choose(2)
+	elseif inputObject.KeyCode == Enum.KeyCode.Three then
+		choose(3)
+	elseif inputObject.KeyCode == Enum.KeyCode.Four then
+		choose(4)
+	elseif inputObject.KeyCode == Enum.KeyCode.Five then
+		choose(5)
+	elseif inputObject.KeyCode == Enum.KeyCode.Six then
+		choose(6)
+	end
+end)
+
+-- soepele cooldown-teller
+RunService.RenderStepped:Connect(function(dt)
+	if state.cooldown > 0 then
+		state.cooldown = math.max(0, state.cooldown - dt)
+		if math.floor(state.cooldown * 10) % 2 == 0 then
+			refreshCharges()
+		end
+	end
+end)
+
+refreshCharges()
+print("[RealityBar] GUI klaar. Enter = casten, 1-6 = suggestie.")
