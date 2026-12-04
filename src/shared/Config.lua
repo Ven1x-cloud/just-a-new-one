@@ -41,6 +41,39 @@ Config.World = {
 	spawnSafezoneRadius = 50, -- studs, onverwoestbaar, 0 schade
 }
 
+-- === Laadscherm =============================================================
+Config.Loading = {
+	-- Zet hier je Roblox-asset-ID neer zodra je de thumbnail hebt geüpload,
+	-- bijvoorbeeld "rbxassetid://1234567890". Leeg = geanimeerde sterrenachtergrond.
+	imageId = "",
+	title = "REALITY 10001",
+	subtitle = "typ de wereld bij elkaar",
+	minDuration = 3.5, -- seconden; nooit korter, ook al is de server sneller
+	fadeDuration = 0.8,
+	tips = {
+		"Typ fout — het systeem snapt je toch. bugi = bugy.",
+		"3 charges, 30 seconden per charge. Spaar ze op.",
+		"apocalypse heeft een bereik van 0,5 tot 5 chunks.",
+		"base domain expansion: breek de 4 cores zodra de eigenaar dood is.",
+		"Shift = sprint, C = liggen, Shift+C = slide, Shift+2xW = roll.",
+		"iq / hack / cheat geven een blauwe tactische HUD.",
+		"Elke server heeft een eigen seed. Dezelfde chunk komt altijd terug.",
+	},
+}
+
+-- === Decoratie (3D gras, zand, unieke bomen) ===============================
+Config.Decor = {
+	grassPerChunk = 18, -- graspolletjes per chunk (1 part per pol)
+	treesPerChunk = 3, -- unieke bomen per chunk
+	rocksPerChunk = 2,
+	swayEnabled = true,
+	swayAmplitude = 0.14, -- radialen
+	swaySpeed = 1.3,
+	swayRadius = 900, -- alleen binnen deze afstand animeren (performance)
+	windParticlesPerChunk = 4, -- zand/stof-emitters in woestijn/biomes
+	ambientLighting = true,
+}
+
 -- === Sfeer / biome =========================================================
 Config.Biomes = {
 	{ name = "Grasvlakte", material = "Grass", topColor = Color3.fromRGB(86, 130, 70), rock = "Slate" },

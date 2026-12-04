@@ -28,14 +28,37 @@ Stage 2/3: het systeem werkt, de content is compleet, de art is nog placeholder.
 | Effect-handlers per woordsoort | ✅ |
 | Parkour (`Shift`, `C`, slide, roll, vault, wallrun) | ✅ |
 | `"iq"` / `"hack"` overlay | ✅ |
+| Laadscherm met echte laadstappen (1/7 … 7/7) | ✅ |
+| 3D-gras dat waait, unieke bomen, stuivend zand | ✅ |
 | Combat-hitreg, shop, 3D-assets | ⏳ stage 3 |
+
+## Thumbnail op het laadscherm zetten (2 minuten, geen code)
+
+Het laadscherm is er al. Alleen de afbeelding ontbreekt nog.
+
+1. Ga in Studio naar **View → Asset Manager** → **Images** → **Import** (of
+   **Create → Upload Asset** op de website) en kies
+   `concepts/06_thumbnail_blackhole_and_elements.png`.
+2. Roblox geeft je een **Asset ID** (bijvoorbeeld `1234567890`).
+3. Zet in Studio een **Attribute** op `ReplicatedStorage`:
+   naam `LoadingImageId`, type `string`, waarde `rbxassetid://1234567890`.
+   (Een `StringValue` met dezelfde naam werkt ook.)
+4. Druk op Play. Het plaatje staat nu 16:9 op het laadscherm.
+
+Liever in code? Dat mag ook — één regel in `src/shared/Config.lua`:
+
+```lua
+Config.Loading.imageId = "rbxassetid://1234567890",
+```
+
+Zonder ID toont het scherm een geanimeerde sterrenhemel, dus het werkt altijd.
 
 ## Snel starten
 
 ### Zonder terminal — 3 routes
 
 **Route 1 (gegarandeerd):** download `place/Reality10001.rbxlx`, dubbelklik,
-druk op **Play**. Alle 29 scripts zitten er al in.
+druk op **Play**. Alle 33 scripts zitten er al in.
 
 **Route 2 (eigen place):** kopieer `plugin/CommandBarSync.lua` in
 **View → Command Bar** en druk Enter. Haalt de code van GitHub.

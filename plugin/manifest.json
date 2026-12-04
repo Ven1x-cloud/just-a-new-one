@@ -2,8 +2,8 @@
   "name": "reality-10001",
   "version": "1.0.0",
   "generated": "tools/gen_manifest.py",
-  "fileCount": 30,
-  "totalLines": 15559,
+  "fileCount": 33,
+  "totalLines": 16378,
   "files": [
     {
       "path": "src/client/Boot.client.lua",
@@ -24,6 +24,12 @@
       "sha1": "adba1d521442"
     },
     {
+      "path": "src/client/LoadingScreen.client.lua",
+      "bytes": 10298,
+      "lines": 336,
+      "sha1": "fe5e674501b2"
+    },
+    {
       "path": "src/client/Parkour.client.lua",
       "bytes": 4893,
       "lines": 165,
@@ -36,10 +42,16 @@
       "sha1": "7fdb3cf585f1"
     },
     {
+      "path": "src/client/Wind.client.lua",
+      "bytes": 3104,
+      "lines": 117,
+      "sha1": "6fd9201bc35f"
+    },
+    {
       "path": "src/server/Main.server.lua",
-      "bytes": 4951,
-      "lines": 160,
-      "sha1": "41bcf910c2b8"
+      "bytes": 7503,
+      "lines": 250,
+      "sha1": "e762bf942f38"
     },
     {
       "path": "src/server/Systems/Effects.lua",
@@ -120,6 +132,12 @@
       "sha1": "98ab08e25914"
     },
     {
+      "path": "src/server/World/Decor.lua",
+      "bytes": 9194,
+      "lines": 283,
+      "sha1": "fcbddc651e1d"
+    },
+    {
       "path": "src/server/World/Noise.lua",
       "bytes": 2180,
       "lines": 89,
@@ -139,9 +157,9 @@
     },
     {
       "path": "src/server/World/TerrainGenerator.lua",
-      "bytes": 7149,
-      "lines": 244,
-      "sha1": "a92e9b5c462e"
+      "bytes": 6114,
+      "lines": 203,
+      "sha1": "9984074ae984"
     },
     {
       "path": "src/shared/Build.lua",
@@ -151,9 +169,9 @@
     },
     {
       "path": "src/shared/Config.lua",
-      "bytes": 4279,
-      "lines": 114,
-      "sha1": "0670be9e2b09"
+      "bytes": 5634,
+      "lines": 147,
+      "sha1": "1caa09e90b7a"
     },
     {
       "path": "src/shared/Fuzzy.lua",
@@ -163,9 +181,9 @@
     },
     {
       "path": "src/shared/Remotes.lua",
-      "bytes": 3013,
-      "lines": 115,
-      "sha1": "047ab38e9361"
+      "bytes": 3032,
+      "lines": 116,
+      "sha1": "43cd668c65e5"
     },
     {
       "path": "src/shared/Synonyms.lua",

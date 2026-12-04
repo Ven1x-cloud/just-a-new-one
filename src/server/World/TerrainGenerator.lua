@@ -19,6 +19,7 @@
 local Config = require(game:GetService("ReplicatedStorage").shared.Config)
 local Noise = require(script.Parent.Noise)
 local Seed = require(script.Parent.Seed)
+local Decor = require(script.Parent.Decor)
 
 local TerrainGenerator = {}
 TerrainGenerator.__index = TerrainGenerator
@@ -109,47 +110,6 @@ local function makePart(parent, name, size, cframe, color, material)
 	return part
 end
 
-local function makeTree(parent, x, y, z, biomeIndex, rnd)
-	local forest = biomeIndex == 5 or biomeIndex == 1 or biomeIndex == 7
-	if not forest and rnd > 0.35 then
-		return
-	end
-	local height = 18 + rnd * 26
-	local trunk = makePart(
-		parent,
-		"Boomstam",
-		Vector3.new(6, height, 6),
-		CFrame.new(x, y + height / 2, z),
-		Color3.fromRGB(90, 62, 40),
-		Enum.Material.Wood
-	)
-	trunk.CanCollide = false
-
-	local leaves = makePart(
-		parent,
-		"Bladeren",
-		Vector3.new(26, 26, 26),
-		CFrame.new(x, y + height + 6, z),
-		biomeIndex == 3 and Color3.fromRGB(40, 90, 60) or Color3.fromRGB(60, 140, 70),
-		Enum.Material.Grass
-	)
-	leaves.Shape = Enum.PartType.Ball
-	leaves.CanCollide = false
-end
-
-local function makeRock(parent, x, y, z, rnd)
-	local size = Vector3.new(10 + rnd * 26, 8 + rnd * 14, 10 + rnd * 22)
-	local rock = makePart(
-		parent,
-		"Rots",
-		size,
-		CFrame.new(x, y + size.Y / 2 - 2, z) * CFrame.Angles(0, rnd * 6, 0),
-		Color3.fromRGB(110, 108, 105),
-		Enum.Material.Rock
-	)
-	rock.Shape = Enum.PartType.Block
-end
-
 --- Bouwt één chunk. `parent` is meestal een Folder "Chunks".
 function TerrainGenerator:build(cx, cz, parent)
 	local biomeIndex = self:biomeAt(cx, cz)
@@ -177,12 +137,21 @@ function TerrainGenerator:build(cx, cz, parent)
 			local thickness = math.max(16, 60 + math.abs(h))
 			local y = h - thickness / 2
 
+			-- kleurvariatie per tegel: minder "eenheidsworst", meer terrein
+			local shade = 0.90 + Noise.hash2(cx * 8 + ix, cz * 8 + iz, self.propSeed) * 0.20
+			local baseColor = biome.topColor
+			local tileColor = Color3.new(
+				math.clamp(baseColor.R * shade, 0, 1),
+				math.clamp(baseColor.G * shade, 0, 1),
+				math.clamp(baseColor.B * shade, 0, 1)
+			)
+
 			local top = makePart(
 				model,
 				"Tile_" .. ix .. "_" .. iz,
 				Vector3.new(tile, thickness, tile),
 				CFrame.new(wx, y, wz),
-				biome.topColor,
+				tileColor,
 				material
 			)
 			top:SetAttribute("Terrain", true)
@@ -218,18 +187,8 @@ function TerrainGenerator:build(cx, cz, parent)
 		end
 	end
 
-	-- props: bomen & rotsen, deterministisch per chunk
-	for i = 1, 6 do
-		local px = originX + Noise.hash2(cx * 17 + i, cz * 31, self.propSeed) * size
-		local pz = originZ + Noise.hash2(cx * 13, cz * 19 + i * 7, self.propSeed) * size
-		local rnd = Noise.hash2(cx * 5 + i * 3, cz * 11 + i, self.propSeed)
-		local h = self:heightAt(px, pz, biomeIndex)
-		if biomeIndex == 2 or biomeIndex == 3 or biomeIndex == 4 then
-			makeRock(model, px, h, pz, rnd)
-		else
-			makeTree(model, px, h, pz, biomeIndex, rnd)
-		end
-	end
+	-- decor: 3D-gras, unieke bomen, rotsen en stuivend zand
+	Decor.populate(self, model, cx, cz, biomeIndex)
 
 	return model
 end

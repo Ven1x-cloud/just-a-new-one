@@ -56,6 +56,11 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | `IqGui.SpeedSlider` | `Frame` | idem | Snelheids-slider boven 6x |
 | `IqGui.*.IqTag` | `BillboardGui` | idem | Naamkaartje boven effecten |
 | `IqGui.*.IqHighlight` | `Highlight` | idem | X-Ray door muren (Lv. 8+) |
+| `LoadingGui` | `ScreenGui` | `src/client/LoadingScreen.client.lua` | Laadscherm (sterren + thumbnail + voortgang) |
+| `LoadingGui.Background` | `Frame` | idem | Donkere ruimte met 90 sterren |
+| `LoadingGui.Thumbnail` | `Frame` + `ImageLabel.Art` | idem | Jouw thumbnail (16:9, `LoadingImageId`) |
+| `LoadingGui.BarBack` / `.Fill` | `Frame` | idem | Voortgangsbalk (1/7 … 7/7) |
+| `LoadingGui.Step` / `.Percent` / `.Tip` | `TextLabel` | idem | Huidige stap, %, wisselende tip |
 
 ### Wereld (server)
 
@@ -68,8 +73,14 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | `Workspace.Chunks.Chunk_<x>_<z>` | `Model` | `src/server/World/TerrainGenerator.lua` | Eén chunk (512 studs) |
 | `Workspace.Chunks.Chunk_x_z.Tile_<i>_<j>` | `Part` | idem | Terreinblok (64 studs) |
 | `Workspace.Chunks.Chunk_x_z.Water` | `Part` | idem | Water in oceaan-biome |
-| `Workspace.Chunks.Chunk_x_z.Boomstam` / `Bladeren` | `Part` | idem | Boom |
-| `Workspace.Chunks.Chunk_x_z.Rots` | `Part` | idem | Rots |
+| `Workspace.Chunks.Chunk_x_z.Gras` | `Part` | `src/server/World/Decor.lua` | Graspol (waait via Attributes) |
+| `Workspace.Chunks.Chunk_x_z.Stam` | `Part` | idem | Boomstam, per boom uniek |
+| `Workspace.Chunks.Chunk_x_z.Tak` | `Part` | idem | 2–4 takken per boom |
+| `Workspace.Chunks.Chunk_x_z.Blad` | `Part` (Ball) | idem | 3–6 bladeren per boom |
+| `Workspace.Chunks.Chunk_x_z.Rots` | `Part` | idem | Rots (alleen rotsbiomes) |
+| `Workspace.Chunks.Chunk_x_z.ZandWind` | `Part` + `ParticleEmitter` | idem | Stuivend zand/stof |
+| `Lighting.Atmosphere` | `Atmosphere` | `src/server/Main.server.lua` | Lucht, haze, diepte |
+| `Lighting.RealityBloom` / `RealityGrade` | `BloomEffect` / `ColorCorrectionEffect` | idem | Gloed + filmische kleur |
 | `Workspace.Effects` | `Folder` | `src/server/Systems/Effects.lua` | Alle actieve effecten |
 | `Workspace.Effects.<slug>_<speler>` | `Model` | `src/server/Systems/effects/*.lua` | Eén actief woord |
 
@@ -99,6 +110,7 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | `Remotes.Player.State` | `RemoteEvent` | server → client | level, xp, geld, kills |
 | `Remotes.Player.GetState` | `RemoteFunction` | client → server | volledige state |
 | `Remotes.World.Seed` | `RemoteEvent` | server → client | `{seed, chunkSize, safezone}` |
+| `Remotes.Boot.Progress` (`Boot/Progress`) | `RemoteEvent` | server → alle clients | `{index, total, label, state}` — state `step`/`ready`/`error` |
 | `Remotes.World.ChunkInfo` | `RemoteEvent` | server → client | debug/kaart |
 | `Remotes.Effects.Announce` | `RemoteEvent` | server → alle clients | wie gebruikte welk woord |
 
@@ -115,6 +127,8 @@ De server is de baas; de client leest alleen. Deze attributen zijn de "API":
 | `BuffElement`, `BuffSpeed`, `BuffDamage`, `BuffDefense`, `BuffRegen` | Player | buffs |
 | `GripStrength`, `GripHoldTime`, `WallRunGrip` | Player | `"superstrengt"`, `"grip"` |
 | `ParkourMode` | Player | `normal` / `sprint` / `prone` / `slide` |
+| `Sway`, `SwayX`, `SwayY`, `SwayZ`, `SwayHeight`, `SwayPhase`, `SwayAmount`, `SwayYaw` | Gras / Stam / Tak / Blad | draaipunt + fase voor `Wind.client.lua` |
+| `LoadingImageId` | ReplicatedStorage (Attribute of StringValue) | thumbnail-ID; leeg = sterrenachtergrond |
 | `InSafeZone` | Character | 0 schade in de 50-stud zone |
 | `WordSlug`, `Owner`, `EndsAt`, `VehicleType`, `Radius` | Effect-model | wat het is + hoe lang |
 | `ChunkX`, `ChunkZ`, `Biome`, `ServerSeed` | Chunk-model | wereldinfo |
@@ -205,6 +219,8 @@ Studio zet. Geen terminal nodig.
 | `src/server/Main.server.lua` | `ServerScriptService.Main` (Script) |
 | `src/server/World/Seed.lua` | `ServerScriptService.World.Seed` (ModuleScript) |
 | `src/client/Hud.client.lua` | `StarterPlayer.StarterPlayerScripts.Hud` (LocalScript) |
+| `src/client/LoadingScreen.client.lua` | `StarterPlayer.StarterPlayerScripts.LoadingScreen` (LocalScript) |
+| `src/client/Wind.client.lua` | `StarterPlayer.StarterPlayerScripts.Wind` (LocalScript) |
 
 Het manifest wordt **gegenereerd**, niet met de hand geschreven:
 

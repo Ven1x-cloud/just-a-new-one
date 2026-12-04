@@ -15,11 +15,11 @@
 		<Properties>
 			<string name="Name">ReplicatedStorage</string>
 		</Properties>
-		<Item class="Folder" referent="RBX00000021">
+		<Item class="Folder" referent="RBX00000024">
 			<Properties>
 				<string name="Name">shared</string>
 			</Properties>
-			<Item class="ModuleScript" referent="RBX00000022">
+			<Item class="ModuleScript" referent="RBX00000025">
 				<Properties>
 					<string name="Name">Build</string>
 					<ProtectedString name="Source">--[[
@@ -130,7 +130,7 @@ return Build
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000023">
+			<Item class="ModuleScript" referent="RBX00000026">
 				<Properties>
 					<string name="Name">Config</string>
 					<ProtectedString name="Source">--[[
@@ -174,6 +174,39 @@ Config.World = {
 	worldLimit = 10000000000000000, -- 10 quadriljoen studs (Virtual Sector Coordinates)
 	edgeStitch = 64, -- studs overlap voor naadloze chunk-randen
 	spawnSafezoneRadius = 50, -- studs, onverwoestbaar, 0 schade
+}
+
+-- === Laadscherm =============================================================
+Config.Loading = {
+	-- Zet hier je Roblox-asset-ID neer zodra je de thumbnail hebt geüpload,
+	-- bijvoorbeeld &quot;rbxassetid://1234567890&quot;. Leeg = geanimeerde sterrenachtergrond.
+	imageId = &quot;&quot;,
+	title = &quot;REALITY 10001&quot;,
+	subtitle = &quot;typ de wereld bij elkaar&quot;,
+	minDuration = 3.5, -- seconden; nooit korter, ook al is de server sneller
+	fadeDuration = 0.8,
+	tips = {
+		&quot;Typ fout — het systeem snapt je toch. bugi = bugy.&quot;,
+		&quot;3 charges, 30 seconden per charge. Spaar ze op.&quot;,
+		&quot;apocalypse heeft een bereik van 0,5 tot 5 chunks.&quot;,
+		&quot;base domain expansion: breek de 4 cores zodra de eigenaar dood is.&quot;,
+		&quot;Shift = sprint, C = liggen, Shift+C = slide, Shift+2xW = roll.&quot;,
+		&quot;iq / hack / cheat geven een blauwe tactische HUD.&quot;,
+		&quot;Elke server heeft een eigen seed. Dezelfde chunk komt altijd terug.&quot;,
+	},
+}
+
+-- === Decoratie (3D gras, zand, unieke bomen) ===============================
+Config.Decor = {
+	grassPerChunk = 18, -- graspolletjes per chunk (1 part per pol)
+	treesPerChunk = 3, -- unieke bomen per chunk
+	rocksPerChunk = 2,
+	swayEnabled = true,
+	swayAmplitude = 0.14, -- radialen
+	swaySpeed = 1.3,
+	swayRadius = 900, -- alleen binnen deze afstand animeren (performance)
+	windParticlesPerChunk = 4, -- zand/stof-emitters in woestijn/biomes
+	ambientLighting = true,
 }
 
 -- === Sfeer / biome =========================================================
@@ -249,7 +282,7 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000024">
+			<Item class="ModuleScript" referent="RBX00000027">
 				<Properties>
 					<string name="Name">Fuzzy</string>
 					<ProtectedString name="Source">--[[
@@ -743,7 +776,7 @@ return Fuzzy
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000025">
+			<Item class="ModuleScript" referent="RBX00000028">
 				<Properties>
 					<string name="Name">Remotes</string>
 					<ProtectedString name="Source">--[[
@@ -851,6 +884,7 @@ function Remotes.initServer()
 		&quot;World/Seed&quot;,
 		&quot;World/ChunkInfo&quot;,
 		&quot;Effects/Announce&quot;,
+		&quot;Boot/Progress&quot;,
 	}
 	for _, name in ipairs(events) do
 		Remotes.serverEvent(name)
@@ -863,7 +897,7 @@ return Remotes
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000026">
+			<Item class="ModuleScript" referent="RBX00000029">
 				<Properties>
 					<string name="Name">Synonyms</string>
 					<ProtectedString name="Source">--[[
@@ -1059,7 +1093,7 @@ return Synonyms
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000027">
+			<Item class="ModuleScript" referent="RBX0000002A">
 				<Properties>
 					<string name="Name">WordDatabase</string>
 					<ProtectedString name="Source">--!nolint
@@ -11285,7 +11319,7 @@ return WordDatabase
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000028">
+			<Item class="ModuleScript" referent="RBX0000002B">
 				<Properties>
 					<string name="Name">WordResolver</string>
 					<ProtectedString name="Source">--[[
@@ -11502,7 +11536,7 @@ return WordResolver
 		<Properties>
 			<string name="Name">ServerScriptService</string>
 		</Properties>
-		<Item class="Script" referent="RBX0000000C">
+		<Item class="Script" referent="RBX0000000E">
 			<Properties>
 				<string name="Name">Main</string>
 				<ProtectedString name="Source">--[[
@@ -11534,22 +11568,43 @@ local PlayerState = require(script.Parent.Systems.PlayerState)
 local Effects = require(script.Parent.Systems.Effects)
 local RealityBar = require(script.Parent.Systems.RealityBar)
 
+-- Voortgang naar het laadscherm. De client toont exact deze stappen.
+local BOOT_TOTAL = 7
+local bootLog = {}
+local bootEvent
+
+local function announce(index, label, state)
+	local payload = {
+		index = index,
+		total = BOOT_TOTAL,
+		label = label,
+		state = state or &quot;step&quot;,
+	}
+	bootLog[#bootLog + 1] = payload
+	if bootEvent then
+		bootEvent:FireAllClients(payload)
+	end
+end
+
 -- Kleine helper: elke opstartstap print zijn naam, zodat de Output altijd
 -- laat zien waar het misgaat in plaats van stil te blijven.
-local function stage(name, fn)
+local function stage(index, name, fn)
+	announce(index, name)
 	local ok, result = pcall(fn)
 	if ok then
 		print(&quot;[Boot] &quot; .. name .. &quot; ✓&quot;)
 		return result
 	end
 	warn(&quot;[Boot] &quot; .. name .. &quot; ✗  &quot; .. tostring(result))
+	announce(index, name .. &quot; (mislukt)&quot;, &quot;error&quot;)
 	return nil
 end
 
 -- === 1. remotes ============================================================
-stage(&quot;1/7 remotes aanmaken&quot;, function()
+stage(1, &quot;1/7 remotes aanmaken&quot;, function()
 	Remotes.initServer()
 end)
+bootEvent = Remotes.get(&quot;RemoteEvent&quot;, &quot;Boot/Progress&quot;)
 
 -- === 2. seed ===============================================================
 local serverSeed = Seed.get()
@@ -11569,7 +11624,7 @@ if not spawnLocation then
 	spawnLocation.Parent = Workspace
 end
 
-local safeZone = stage(&quot;3/7 spawn + safezone&quot;, function()
+local safeZone = stage(3, &quot;3/7 spawn + safezone&quot;, function()
 	return SafeZone.new(Vector3.new(0, 6, 0), Workspace)
 end)
 print(string.format(&quot;[Boot] safezone: %d studs, 0 schade&quot;, Config.World.spawnSafezoneRadius))
@@ -11582,13 +11637,81 @@ if not chunkFolder then
 	chunkFolder.Parent = Workspace
 end
 
-local streamer = stage(&quot;4/7 chunk-streamer&quot;, function()
+local streamer = stage(4, &quot;4/7 chunk-streamer&quot;, function()
 	return ChunkStreamer.new(chunkFolder)
+end)
+
+-- === 5. eerste chunks + sfeer =============================================
+local function applyLighting()
+	local Lighting = game:GetService(&quot;Lighting&quot;)
+	local ambient = Config.Decor.ambientLighting
+	if type(ambient) ~= &quot;table&quot; then
+		ambient = {}
+	end
+	Lighting.Ambient = ambient.ambient or Lighting.Ambient
+	Lighting.OutdoorAmbient = ambient.outdoor or Lighting.OutdoorAmbient
+	Lighting.ClockTime = ambient.clockTime or Lighting.ClockTime
+	Lighting.Brightness = ambient.brightness or Lighting.Brightness
+	Lighting.FogEnd = ambient.fogEnd or Lighting.FogEnd
+	Lighting.FogColor = ambient.fogColor or Lighting.FogColor
+
+	if not Lighting:FindFirstChildOfClass(&quot;Atmosphere&quot;) then
+		local atmosphere = Instance.new(&quot;Atmosphere&quot;)
+		atmosphere.Density = ambient.atmosphereDensity or 0.35
+		atmosphere.Haze = 2.5
+		atmosphere.Glare = 0.15
+		atmosphere.Color = Color3.fromRGB(199, 199, 199)
+		atmosphere.Decay = Color3.fromRGB(106, 112, 125)
+		atmosphere.Parent = Lighting
+	end
+
+	if not Lighting:FindFirstChild(&quot;RealityBloom&quot;) then
+		local bloom = Instance.new(&quot;BloomEffect&quot;)
+		bloom.Name = &quot;RealityBloom&quot;
+		bloom.Intensity = 0.45
+		bloom.Size = 24
+		bloom.Threshold = 0.95
+		bloom.Parent = Lighting
+	end
+
+	if not Lighting:FindFirstChild(&quot;RealityGrade&quot;) then
+		local grade = Instance.new(&quot;ColorCorrectionEffect&quot;)
+		grade.Name = &quot;RealityGrade&quot;
+		grade.Brightness = 0.02
+		grade.Contrast = 0.12
+		grade.Saturation = 0.1
+		grade.TintColor = Color3.fromRGB(255, 250, 240)
+		grade.Parent = Lighting
+	end
+end
+
+stage(5, &quot;5/7 eerste chunks bouwen&quot;, function()
+	applyLighting()
+	local spawnPos = Vector3.new(0, 6, 0)
+	for _ = 1, 40 do
+		if streamer then
+			streamer:update({ spawnPos })
+		end
+		if streamer and streamer.chunkAt then
+			local record = streamer:chunkAt(0, 0)
+			if record and record.state == &quot;loaded&quot; then
+				return true
+			end
+		end
+		task.wait(0.05)
+	end
+	return false
 end)
 
 -- === 5. spelers ============================================================
 Players.PlayerAdded:Connect(function(player)
 	local state = PlayerState.new(player)
+
+	if bootEvent then
+		for _, payload in ipairs(bootLog) do
+			bootEvent:FireClient(player, payload)
+		end
+	end
 
 	local seedEvent = Remotes.serverEvent(&quot;World/Seed&quot;)
 	seedEvent:FireClient(player, {
@@ -11621,12 +11744,13 @@ end
 PlayerState.startClock()
 
 -- === 6. effects + reality bar =============================================
-stage(&quot;6/7 effect-handlers&quot;, function()
+stage(6, &quot;6/7 effect-handlers&quot;, function()
 	Effects.init()
 end)
-stage(&quot;7/7 Reality Bar + woorden-database&quot;, function()
+stage(7, &quot;7/7 Reality Bar + woorden-database&quot;, function()
 	RealityBar.init()
 end)
+announce(BOOT_TOTAL, &quot;klaar&quot;, &quot;ready&quot;)
 
 -- === 7. hoofdlus ==========================================================
 local sweepClock = 0
@@ -11667,11 +11791,11 @@ print(&quot;[Server] Klaar. Reality Bar actief met 3 charges, 30s cooldown.&quot
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Folder" referent="RBX0000000D">
+		<Item class="Folder" referent="RBX0000000F">
 			<Properties>
 				<string name="Name">Systems</string>
 			</Properties>
-			<Item class="ModuleScript" referent="RBX0000000E">
+			<Item class="ModuleScript" referent="RBX00000010">
 				<Properties>
 					<string name="Name">Effects</string>
 					<ProtectedString name="Source">--[[
@@ -11855,7 +11979,7 @@ return Effects
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000000F">
+			<Item class="ModuleScript" referent="RBX00000011">
 				<Properties>
 					<string name="Name">PlayerState</string>
 					<ProtectedString name="Source">--[[
@@ -12048,7 +12172,7 @@ return PlayerState
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000010">
+			<Item class="ModuleScript" referent="RBX00000012">
 				<Properties>
 					<string name="Name">RealityBar</string>
 					<ProtectedString name="Source">--[[
@@ -12233,11 +12357,11 @@ return RealityBar
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="Folder" referent="RBX00000011">
+			<Item class="Folder" referent="RBX00000013">
 				<Properties>
 					<string name="Name">effects</string>
 				</Properties>
-				<Item class="ModuleScript" referent="RBX00000012">
+				<Item class="ModuleScript" referent="RBX00000014">
 					<Properties>
 						<string name="Name">aircraft</string>
 						<ProtectedString name="Source">--[[
@@ -12439,7 +12563,7 @@ return Aircraft
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000013">
+				<Item class="ModuleScript" referent="RBX00000015">
 					<Properties>
 						<string name="Name">buff</string>
 						<ProtectedString name="Source">--[[
@@ -12580,7 +12704,7 @@ return Buff
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000014">
+				<Item class="ModuleScript" referent="RBX00000016">
 					<Properties>
 						<string name="Name">core</string>
 						<ProtectedString name="Source">--[[
@@ -12937,7 +13061,7 @@ return Core
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000015">
+				<Item class="ModuleScript" referent="RBX00000017">
 					<Properties>
 						<string name="Name">device</string>
 						<ProtectedString name="Source">--[[
@@ -13116,7 +13240,7 @@ return Device
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000016">
+				<Item class="ModuleScript" referent="RBX00000018">
 					<Properties>
 						<string name="Name">disaster</string>
 						<ProtectedString name="Source">--[[
@@ -13299,7 +13423,7 @@ return Disaster
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000017">
+				<Item class="ModuleScript" referent="RBX00000019">
 					<Properties>
 						<string name="Name">generic</string>
 						<ProtectedString name="Source">--[[
@@ -13386,7 +13510,7 @@ return Generic
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000018">
+				<Item class="ModuleScript" referent="RBX0000001A">
 					<Properties>
 						<string name="Name">structure</string>
 						<ProtectedString name="Source">--[[
@@ -13502,7 +13626,7 @@ return Structure
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000019">
+				<Item class="ModuleScript" referent="RBX0000001B">
 					<Properties>
 						<string name="Name">vehicle</string>
 						<ProtectedString name="Source">--[[
@@ -13643,7 +13767,7 @@ return Vehicle
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX0000001A">
+				<Item class="ModuleScript" referent="RBX0000001C">
 					<Properties>
 						<string name="Name">weapon</string>
 						<ProtectedString name="Source">--[[
@@ -13745,11 +13869,11 @@ return Weapon
 				</Item>
 			</Item>
 		</Item>
-		<Item class="Folder" referent="RBX0000001B">
+		<Item class="Folder" referent="RBX0000001D">
 			<Properties>
 				<string name="Name">World</string>
 			</Properties>
-			<Item class="ModuleScript" referent="RBX0000001C">
+			<Item class="ModuleScript" referent="RBX0000001E">
 				<Properties>
 					<string name="Name">ChunkStreamer</string>
 					<ProtectedString name="Source">--[[
@@ -13997,7 +14121,295 @@ return ChunkStreamer
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000001D">
+			<Item class="ModuleScript" referent="RBX0000001F">
+				<Properties>
+					<string name="Name">Decor</string>
+					<ProtectedString name="Source">--[[
+	Decor.lua  —  3D-gras, unieke bomen en stuivend zand
+
+	Alles hier is deterministisch (seed + chunkcoördinaten), dus een chunk die
+	terugkomt ziet er exact hetzelfde uit.
+
+	Drie soorten decor:
+	  1. GRAS   — graspolletjes van één part, met Attributes zodat de client ze
+	              kan laten waaien (Sway, SwayX/Y/Z, SwayHeight, SwayPhase).
+	  2. BOMEN  — elke boom uniek: random stamhoogte, 2-4 takken, 3-6 bladeren
+	              met eigen kleur en grootte. Bladeren waaien mee.
+	  3. ZAND   — onzichtbare emitter-parts met ParticleEmitters die stof over
+	              de grond laten stuiven (alleen in woestijn/maan-biomes).
+
+	Waarom Attributes en geen serverloop: de server zet de data één keer neer,
+	de client doet de animatie (zie src/client/Wind.client.lua). Dat scheelt
+	permanente CPU op de server en werkt ook als de chunk bevroren is.
+]]
+
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+
+local Config = require(ReplicatedStorage.shared.Config)
+local Noise = require(script.Parent.Noise)
+
+local Decor = {}
+
+local GRASS_COLORS = {
+	Color3.fromRGB(74, 132, 62),
+	Color3.fromRGB(88, 148, 70),
+	Color3.fromRGB(64, 118, 56),
+	Color3.fromRGB(96, 156, 78),
+}
+
+local LEAF_COLORS = {
+	Color3.fromRGB(58, 128, 62),
+	Color3.fromRGB(72, 146, 68),
+	Color3.fromRGB(48, 112, 56),
+	Color3.fromRGB(92, 158, 74),
+}
+
+local function makePart(parent, name, size, cframe, color, material)
+	local part = Instance.new(&quot;Part&quot;)
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = true
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Material = material
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
+end
+
+--- Graspol: één part, met de basis als draaipunt voor het waaien.
+function Decor.grass(parent, x, y, z, rnd, rnd2)
+	local height = 1.6 + rnd2 * 2.6
+	local width = 0.22 + rnd * 0.2
+	local color = GRASS_COLORS[1 + math.floor(rnd2 * #GRASS_COLORS) % #GRASS_COLORS]
+	local yaw = rnd * math.pi * 2
+
+	local part = makePart(
+		parent,
+		&quot;Gras&quot;,
+		Vector3.new(width, height, width),
+		CFrame.new(x, y + height / 2, z) * CFrame.Angles(0, yaw, 0),
+		color,
+		Enum.Material.Grass
+	)
+	part.CastShadow = false
+
+	-- data voor de client
+	part:SetAttribute(&quot;Sway&quot;, true)
+	part:SetAttribute(&quot;SwayX&quot;, x)
+	part:SetAttribute(&quot;SwayY&quot;, y)
+	part:SetAttribute(&quot;SwayZ&quot;, z)
+	part:SetAttribute(&quot;SwayHeight&quot;, height)
+	part:SetAttribute(&quot;SwayPhase&quot;, rnd * math.pi * 2)
+	part:SetAttribute(&quot;SwayAmount&quot;, 0.6 + rnd2 * 0.8)
+	part:SetAttribute(&quot;SwayYaw&quot;, yaw)
+	return part
+end
+
+--- Unieke boom: random stam, takken en bladeren.
+function Decor.tree(parent, x, groundY, z, rnd, rnd2, biomeIndex)
+	local height = 16 + rnd * 34
+	local trunkWidth = 1.8 + rnd2 * 3.4
+
+	local trunk = makePart(
+		parent,
+		&quot;Stam&quot;,
+		Vector3.new(trunkWidth, height, trunkWidth),
+		CFrame.new(x, groundY + height / 2, z),
+		Color3.fromRGB(86 + math.floor(rnd * 30), 60 + math.floor(rnd2 * 20), 40),
+		Enum.Material.Wood
+	)
+	trunk:SetAttribute(&quot;Sway&quot;, true)
+	trunk:SetAttribute(&quot;SwayX&quot;, x)
+	trunk:SetAttribute(&quot;SwayY&quot;, groundY)
+	trunk:SetAttribute(&quot;SwayZ&quot;, z)
+	trunk:SetAttribute(&quot;SwayHeight&quot;, height)
+	trunk:SetAttribute(&quot;SwayPhase&quot;, rnd2 * math.pi * 2)
+	trunk:SetAttribute(&quot;SwayAmount&quot;, 0.12) -- stam beweegt maar een beetje
+	trunk:SetAttribute(&quot;SwayYaw&quot;, 0)
+
+	-- takken
+	local branchCount = 2 + math.floor(rnd * 3)
+	for i = 1, branchCount do
+		local branchRnd = (rnd + i * 0.37) % 1
+		local angle = branchRnd * math.pi * 2
+		local length = 5 + branchRnd * 10
+		local branchY = groundY + height * (0.45 + 0.4 * ((i / branchCount) % 1))
+		local dir = Vector3.new(math.cos(angle), 0.55, math.sin(angle))
+		local center = Vector3.new(x, branchY, z) + dir * (length / 2)
+		local branch = makePart(
+			parent,
+			&quot;Tak&quot;,
+			Vector3.new(0.8, length, 0.8),
+			CFrame.lookAt(center, center + dir) * CFrame.Angles(math.rad(90), 0, 0),
+			Color3.fromRGB(78, 58, 38),
+			Enum.Material.Wood
+		)
+		branch:SetAttribute(&quot;Sway&quot;, true)
+		branch:SetAttribute(&quot;SwayX&quot;, x)
+		branch:SetAttribute(&quot;SwayY&quot;, branchY)
+		branch:SetAttribute(&quot;SwayZ&quot;, z)
+		branch:SetAttribute(&quot;SwayHeight&quot;, length)
+		branch:SetAttribute(&quot;SwayPhase&quot;, (rnd + i) % (math.pi * 2))
+		branch:SetAttribute(&quot;SwayAmount&quot;, 0.4)
+		branch:SetAttribute(&quot;SwayYaw&quot;, angle)
+	end
+
+	-- bladeren
+	local leafCount = 3 + math.floor(rnd2 * 4)
+	for i = 1, leafCount do
+		local leafRnd = (rnd2 + i * 0.29) % 1
+		local angle = leafRnd * math.pi * 2
+		local radius = 4 + leafRnd * 9
+		local leafY = groundY + height * (0.7 + 0.35 * ((i / leafCount) % 1))
+		local size = 6 + leafRnd * 10
+		local colorIndex = 1 + math.floor(leafRnd * #LEAF_COLORS) % #LEAF_COLORS
+		local leaf = makePart(
+			parent,
+			&quot;Blad&quot;,
+			Vector3.new(size, size * 0.8, size),
+			CFrame.new(x + math.cos(angle) * radius, leafY, z + math.sin(angle) * radius),
+			LEAF_COLORS[colorIndex],
+			Enum.Material.Grass
+		)
+		leaf.Shape = Enum.PartType.Ball
+		leaf:SetAttribute(&quot;Sway&quot;, true)
+		leaf:SetAttribute(&quot;SwayX&quot;, x)
+		leaf:SetAttribute(&quot;SwayY&quot;, height * 0.5 + groundY)
+		leaf:SetAttribute(&quot;SwayZ&quot;, z)
+		leaf:SetAttribute(&quot;SwayHeight&quot;, leafY - groundY)
+		leaf:SetAttribute(&quot;SwayPhase&quot;, leafRnd * math.pi * 2)
+		leaf:SetAttribute(&quot;SwayAmount&quot;, 0.9)
+		leaf:SetAttribute(&quot;SwayYaw&quot;, angle)
+	end
+
+	if biomeIndex == 2 then
+		trunk.Color = Color3.fromRGB(120, 118, 112)
+	end
+	return trunk
+end
+
+--- Rots, voor de rotsachtige biomes.
+function Decor.rock(parent, x, groundY, z, rnd, rnd2)
+	local size = Vector3.new(6 + rnd * 18, 4 + rnd2 * 10, 6 + rnd2 * 16)
+	local rock = makePart(
+		parent,
+		&quot;Rots&quot;,
+		size,
+		CFrame.new(x, groundY + size.Y / 2 - 1, z) * CFrame.Angles(rnd * 0.4, rnd2 * 6, rnd * 0.3),
+		Color3.fromRGB(104 + math.floor(rnd * 24), 102 + math.floor(rnd2 * 22), 100),
+		Enum.Material.Rock
+	)
+	rock.CanCollide = true
+	return rock
+end
+
+--- Stuivend zand / stof: onzichtbare emitter-part.
+function Decor.dust(parent, x, groundY, z, rnd)
+	local emitterPart = Instance.new(&quot;Part&quot;)
+	emitterPart.Name = &quot;ZandWind&quot;
+	emitterPart.Anchored = true
+	emitterPart.CanCollide = false
+	emitterPart.CanTouch = false
+	emitterPart.CanQuery = false
+	emitterPart.Transparency = 1
+	emitterPart.Size = Vector3.new(40, 2, 40)
+	emitterPart.Position = Vector3.new(x, groundY + 1.5, z)
+	emitterPart.Parent = parent
+
+	local emitter = Instance.new(&quot;ParticleEmitter&quot;)
+	emitter.Name = &quot;Stof&quot;
+	emitter.Texture = &quot;rbxasset://textures/particles/smoke_main.dds&quot;
+	emitter.Rate = 6 + rnd * 10
+	emitter.Lifetime = NumberRange.new(2.5, 5)
+	emitter.Speed = NumberRange.new(2, 6)
+	emitter.SpreadAngle = Vector2.new(35, 180)
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-30, 30)
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 2 + rnd * 3),
+		NumberSequenceKeypoint.new(1, 0.2),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.75),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Color = ColorSequence.new(Color3.fromRGB(206, 186, 146))
+	emitter.Acceleration = Vector3.new(3, 0.4, 1.6)
+	emitter.LightEmission = 0.1
+	emitter.Parent = emitterPart
+
+	return emitterPart
+end
+
+--- Vult een chunk met decor. Wordt vanuit TerrainGenerator aangeroepen.
+function Decor.populate(generator, model, cx, cz, biomeIndex)
+	local size = Config.World.chunkSize
+	local originX = cx * size
+	local originZ = cz * size
+	local seed = generator.propSeed
+
+	local grassy = biomeIndex == 1 or biomeIndex == 5 or biomeIndex == 7
+	local desert = biomeIndex == 2 or biomeIndex == 4
+	local moon = biomeIndex == 8
+
+	-- gras (alleen groene biomes)
+	if grassy then
+		for i = 1, Config.Decor.grassPerChunk do
+			local rnd = Noise.hash2(cx * 31 + i * 7, cz * 17 + i, seed)
+			local rnd2 = Noise.hash2(cx * 13 + i, cz * 23 + i * 3, seed)
+			local gx = originX + rnd * size
+			local gz = originZ + rnd2 * size
+			local gy = generator:heightAt(gx, gz, biomeIndex)
+			Decor.grass(model, gx, gy, gz, rnd, rnd2)
+		end
+	end
+
+	-- bomen
+	for i = 1, Config.Decor.treesPerChunk do
+		local rnd = Noise.hash2(cx * 19 + i * 5, cz * 29 + i * 11, seed)
+		local rnd2 = Noise.hash2(cx * 7 + i * 13, cz * 37 + i, seed)
+		local tx = originX + rnd * size
+		local tz = originZ + rnd2 * size
+		local ty = generator:heightAt(tx, tz, biomeIndex)
+		if not desert and not moon then
+			Decor.tree(model, tx, ty, tz, rnd, rnd2, biomeIndex)
+		end
+	end
+
+	-- rotsen
+	for i = 1, Config.Decor.rocksPerChunk do
+		local rnd = Noise.hash2(cx * 41 + i, cz * 43 + i * 9, seed)
+		local rnd2 = Noise.hash2(cx * 47 + i * 7, cz * 53 + i, seed)
+		local rx = originX + rnd * size
+		local rz = originZ + rnd2 * size
+		local ry = generator:heightAt(rx, rz, biomeIndex)
+		Decor.rock(model, rx, ry, rz, rnd, rnd2)
+	end
+
+	-- stuivend zand in woestijn, vulkaan en op de maan
+	if desert or moon or biomeIndex == 3 then
+		for i = 1, Config.Decor.windParticlesPerChunk do
+			local rnd = Noise.hash2(cx * 59 + i, cz * 61 + i, seed)
+			local rnd2 = Noise.hash2(cx * 67 + i * 3, cz * 71 + i, seed)
+			local px = originX + rnd * size
+			local pz = originZ + rnd2 * size
+			local py = generator:heightAt(px, pz, biomeIndex)
+			Decor.dust(model, px, py, pz, rnd)
+		end
+	end
+end
+
+return Decor
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX00000020">
 				<Properties>
 					<string name="Name">Noise</string>
 					<ProtectedString name="Source">--[[
@@ -14091,7 +14503,7 @@ return Noise
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000001E">
+			<Item class="ModuleScript" referent="RBX00000021">
 				<Properties>
 					<string name="Name">SafeZone</string>
 					<ProtectedString name="Source">--[[
@@ -14212,7 +14624,7 @@ return SafeZone
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000001F">
+			<Item class="ModuleScript" referent="RBX00000022">
 				<Properties>
 					<string name="Name">Seed</string>
 					<ProtectedString name="Source">--[[
@@ -14306,7 +14718,7 @@ return Seed
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000020">
+			<Item class="ModuleScript" referent="RBX00000023">
 				<Properties>
 					<string name="Name">TerrainGenerator</string>
 					<ProtectedString name="Source">--[[
@@ -14330,6 +14742,7 @@ return Seed
 local Config = require(game:GetService(&quot;ReplicatedStorage&quot;).shared.Config)
 local Noise = require(script.Parent.Noise)
 local Seed = require(script.Parent.Seed)
+local Decor = require(script.Parent.Decor)
 
 local TerrainGenerator = {}
 TerrainGenerator.__index = TerrainGenerator
@@ -14420,47 +14833,6 @@ local function makePart(parent, name, size, cframe, color, material)
 	return part
 end
 
-local function makeTree(parent, x, y, z, biomeIndex, rnd)
-	local forest = biomeIndex == 5 or biomeIndex == 1 or biomeIndex == 7
-	if not forest and rnd &gt; 0.35 then
-		return
-	end
-	local height = 18 + rnd * 26
-	local trunk = makePart(
-		parent,
-		&quot;Boomstam&quot;,
-		Vector3.new(6, height, 6),
-		CFrame.new(x, y + height / 2, z),
-		Color3.fromRGB(90, 62, 40),
-		Enum.Material.Wood
-	)
-	trunk.CanCollide = false
-
-	local leaves = makePart(
-		parent,
-		&quot;Bladeren&quot;,
-		Vector3.new(26, 26, 26),
-		CFrame.new(x, y + height + 6, z),
-		biomeIndex == 3 and Color3.fromRGB(40, 90, 60) or Color3.fromRGB(60, 140, 70),
-		Enum.Material.Grass
-	)
-	leaves.Shape = Enum.PartType.Ball
-	leaves.CanCollide = false
-end
-
-local function makeRock(parent, x, y, z, rnd)
-	local size = Vector3.new(10 + rnd * 26, 8 + rnd * 14, 10 + rnd * 22)
-	local rock = makePart(
-		parent,
-		&quot;Rots&quot;,
-		size,
-		CFrame.new(x, y + size.Y / 2 - 2, z) * CFrame.Angles(0, rnd * 6, 0),
-		Color3.fromRGB(110, 108, 105),
-		Enum.Material.Rock
-	)
-	rock.Shape = Enum.PartType.Block
-end
-
 --- Bouwt één chunk. `parent` is meestal een Folder &quot;Chunks&quot;.
 function TerrainGenerator:build(cx, cz, parent)
 	local biomeIndex = self:biomeAt(cx, cz)
@@ -14488,12 +14860,21 @@ function TerrainGenerator:build(cx, cz, parent)
 			local thickness = math.max(16, 60 + math.abs(h))
 			local y = h - thickness / 2
 
+			-- kleurvariatie per tegel: minder &quot;eenheidsworst&quot;, meer terrein
+			local shade = 0.90 + Noise.hash2(cx * 8 + ix, cz * 8 + iz, self.propSeed) * 0.20
+			local baseColor = biome.topColor
+			local tileColor = Color3.new(
+				math.clamp(baseColor.R * shade, 0, 1),
+				math.clamp(baseColor.G * shade, 0, 1),
+				math.clamp(baseColor.B * shade, 0, 1)
+			)
+
 			local top = makePart(
 				model,
 				&quot;Tile_&quot; .. ix .. &quot;_&quot; .. iz,
 				Vector3.new(tile, thickness, tile),
 				CFrame.new(wx, y, wz),
-				biome.topColor,
+				tileColor,
 				material
 			)
 			top:SetAttribute(&quot;Terrain&quot;, true)
@@ -14529,18 +14910,8 @@ function TerrainGenerator:build(cx, cz, parent)
 		end
 	end
 
-	-- props: bomen &amp; rotsen, deterministisch per chunk
-	for i = 1, 6 do
-		local px = originX + Noise.hash2(cx * 17 + i, cz * 31, self.propSeed) * size
-		local pz = originZ + Noise.hash2(cx * 13, cz * 19 + i * 7, self.propSeed) * size
-		local rnd = Noise.hash2(cx * 5 + i * 3, cz * 11 + i, self.propSeed)
-		local h = self:heightAt(px, pz, biomeIndex)
-		if biomeIndex == 2 or biomeIndex == 3 or biomeIndex == 4 then
-			makeRock(model, px, h, pz, rnd)
-		else
-			makeTree(model, px, h, pz, biomeIndex, rnd)
-		end
-	end
+	-- decor: 3D-gras, unieke bomen, rotsen en stuivend zand
+	Decor.populate(self, model, cx, cz, biomeIndex)
 
 	return model
 end
@@ -15155,6 +15526,347 @@ end)
 			</Item>
 			<Item class="LocalScript" referent="RBX0000000A">
 				<Properties>
+					<string name="Name">LoadingScreen</string>
+					<ProtectedString name="Source">--[[
+	LoadingScreen.client.lua  —  Het laadscherm
+
+	Wat je ziet:
+	  • donkere ruimte met sterren en een langzame gloed
+	  • de thumbnail (zodra je een asset-ID instelt, zie hieronder)
+	  • een voortgangsbalk die ECHT de laadstappen van de server volgt:
+	      1/7 remotes      2/7 seed        3/7 spawn + safezone
+	      4/7 chunks       5/7 eerste chunks bouwen
+	      6/7 effecten     7/7 woorden-database
+	  • wisselende tips onderin
+	  • fadet pas weg als de server klaar is én de GUI&#x27;s bestaan
+
+	Thumbnail instellen zonder code: zet in Studio een Attribute op
+	ReplicatedStorage met de naam  LoadingImageId  en als waarde
+	rbxassetid://JOUW_ID. (Een StringValue met die naam werkt ook.)
+]]
+
+local Players = game:GetService(&quot;Players&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+local TweenService = game:GetService(&quot;TweenService&quot;)
+local ContentProvider = game:GetService(&quot;ContentProvider&quot;)
+
+local Config = require(ReplicatedStorage.shared.Config)
+local Remotes = require(ReplicatedStorage.shared.Remotes)
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild(&quot;PlayerGui&quot;)
+local UI = Config.UI
+local LOADING = Config.Loading
+
+print(&quot;[Loading] client gestart&quot;)
+
+local function resolveImageId()
+	-- 1. Attribute op ReplicatedStorage
+	local attribute = ReplicatedStorage:GetAttribute(&quot;LoadingImageId&quot;)
+	if type(attribute) == &quot;string&quot; and attribute ~= &quot;&quot; then
+		return attribute
+	end
+	-- 2. StringValue met dezelfde naam
+	local value = ReplicatedStorage:FindFirstChild(&quot;LoadingImageId&quot;)
+	if value and value:IsA(&quot;StringValue&quot;) and value.Value ~= &quot;&quot; then
+		return value.Value
+	end
+	-- 3. Config
+	if LOADING.imageId and LOADING.imageId ~= &quot;&quot; then
+		return LOADING.imageId
+	end
+	return nil
+end
+
+local gui = Instance.new(&quot;ScreenGui&quot;)
+gui.Name = &quot;LoadingGui&quot;
+gui.DisplayOrder = 1000
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+gui.Parent = playerGui
+
+local background = Instance.new(&quot;Frame&quot;)
+background.Name = &quot;Background&quot;
+background.Size = UDim2.fromScale(1, 1)
+background.BackgroundColor3 = Color3.fromRGB(6, 8, 16)
+background.BorderSizePixel = 0
+background.Parent = gui
+
+local gradient = Instance.new(&quot;UIGradient&quot;)
+gradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 14, 28)),
+	ColorSequenceKeypoint.new(0.55, Color3.fromRGB(8, 10, 20)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 10, 30)),
+})
+gradient.Rotation = 65
+gradient.Parent = background
+
+-- sterren
+for i = 1, 90 do
+	local star = Instance.new(&quot;Frame&quot;)
+	local size = math.random(1, 3)
+	star.Size = UDim2.fromOffset(size, size)
+	star.Position = UDim2.fromScale(math.random(), math.random())
+	star.BackgroundColor3 = Color3.fromRGB(210, 225, 255)
+	star.BackgroundTransparency = math.random(20, 65) / 100
+	star.BorderSizePixel = 0
+	star.Parent = background
+
+	local corner = Instance.new(&quot;UICorner&quot;)
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = star
+
+	if i % 4 == 0 then
+		TweenService:Create(star, TweenInfo.new(1.2 + math.random() * 1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+			BackgroundTransparency = 0.9,
+		}):Play()
+	end
+end
+
+-- titel
+local title = Instance.new(&quot;TextLabel&quot;)
+title.Name = &quot;Title&quot;
+title.AnchorPoint = Vector2.new(0.5, 0)
+title.Position = UDim2.new(0.5, 0, 0.12, 0)
+title.Size = UDim2.new(0.8, 0, 0, 64)
+title.BackgroundTransparency = 1
+title.Font = UI.fontBold
+title.TextScaled = true
+title.TextColor3 = Color3.fromRGB(235, 242, 255)
+title.Text = LOADING.title or &quot;REALITY 10001&quot;
+title.Parent = gui
+
+local subtitle = Instance.new(&quot;TextLabel&quot;)
+subtitle.AnchorPoint = Vector2.new(0.5, 0)
+subtitle.Position = UDim2.new(0.5, 0, 0.12, 66)
+subtitle.Size = UDim2.new(0.8, 0, 0, 22)
+subtitle.BackgroundTransparency = 1
+subtitle.Font = UI.font
+subtitle.TextSize = 16
+subtitle.TextColor3 = UI.textDim
+subtitle.Text = LOADING.subtitle or &quot;&quot;
+subtitle.Parent = gui
+
+-- thumbnail
+local imageId = resolveImageId()
+local imageFrame = Instance.new(&quot;Frame&quot;)
+imageFrame.Name = &quot;Thumbnail&quot;
+imageFrame.AnchorPoint = Vector2.new(0.5, 0)
+imageFrame.Position = UDim2.new(0.5, 0, 0.26, 0)
+imageFrame.Size = UDim2.new(0.62, 0, 0, 0)
+imageFrame.BackgroundColor3 = Color3.fromRGB(16, 18, 30)
+imageFrame.BorderSizePixel = 0
+imageFrame.ClipsDescendants = true
+imageFrame.Parent = gui
+
+local imageCorner = Instance.new(&quot;UICorner&quot;)
+imageCorner.CornerRadius = UDim.new(0, 16)
+imageCorner.Parent = imageFrame
+
+local imageStroke = Instance.new(&quot;UIStroke&quot;)
+imageStroke.Color = Color3.fromRGB(90, 200, 255)
+imageStroke.Thickness = 1.5
+imageStroke.Transparency = 0.55
+imageStroke.Parent = imageFrame
+
+if imageId then
+	local image = Instance.new(&quot;ImageLabel&quot;)
+	image.Name = &quot;Art&quot;
+	image.Size = UDim2.fromScale(1, 1)
+	image.BackgroundTransparency = 1
+	image.Image = imageId
+	image.ScaleType = Enum.ScaleType.Crop
+	image.Parent = imageFrame
+
+	local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+	local width = viewport.X * 0.62
+	imageFrame.Size = UDim2.fromOffset(width, width * 9 / 16)
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync({ image })
+		end)
+	end)
+else
+	-- geen ID: laat een rustige &quot;scan&quot;-animatie zien
+	imageFrame.Size = UDim2.new(0.62, 0, 0.30, 0)
+	local hint = Instance.new(&quot;TextLabel&quot;)
+	hint.Size = UDim2.fromScale(1, 1)
+	hint.BackgroundTransparency = 1
+	hint.Font = UI.mono
+	hint.TextSize = 14
+	hint.TextColor3 = Color3.fromRGB(120, 140, 170)
+	hint.Text = &quot;thumbnail nog niet ingesteld\nReplicatedStorage → Attribute LoadingImageId&quot;
+	hint.Parent = imageFrame
+end
+
+-- voortgangsbalk
+local barBack = Instance.new(&quot;Frame&quot;)
+barBack.Name = &quot;BarBack&quot;
+barBack.AnchorPoint = Vector2.new(0.5, 0)
+barBack.Position = UDim2.new(0.5, 0, 0.72, 0)
+barBack.Size = UDim2.new(0.62, 0, 0, 10)
+barBack.BackgroundColor3 = Color3.fromRGB(28, 32, 44)
+barBack.BorderSizePixel = 0
+barBack.Parent = gui
+
+local barCorner = Instance.new(&quot;UICorner&quot;)
+barCorner.CornerRadius = UDim.new(1, 0)
+barCorner.Parent = barBack
+
+local barFill = Instance.new(&quot;Frame&quot;)
+barFill.Name = &quot;Fill&quot;
+barFill.Size = UDim2.fromScale(0.02, 1)
+barFill.BackgroundColor3 = Color3.fromRGB(90, 200, 255)
+barFill.BorderSizePixel = 0
+barFill.Parent = barBack
+
+local fillCorner = Instance.new(&quot;UICorner&quot;)
+fillCorner.CornerRadius = UDim.new(1, 0)
+fillCorner.Parent = barFill
+
+local fillGradient = Instance.new(&quot;UIGradient&quot;)
+fillGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(90, 200, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 120, 255)),
+})
+fillGradient.Parent = barFill
+
+local stepLabel = Instance.new(&quot;TextLabel&quot;)
+stepLabel.Name = &quot;Step&quot;
+stepLabel.AnchorPoint = Vector2.new(0.5, 0)
+stepLabel.Position = UDim2.new(0.5, 0, 0.72, 18)
+stepLabel.Size = UDim2.new(0.8, 0, 0, 22)
+stepLabel.BackgroundTransparency = 1
+stepLabel.Font = UI.mono
+stepLabel.TextSize = 14
+stepLabel.TextColor3 = UI.text
+stepLabel.Text = &quot;verbinden…&quot;
+stepLabel.Parent = gui
+
+local percentLabel = Instance.new(&quot;TextLabel&quot;)
+percentLabel.Name = &quot;Percent&quot;
+percentLabel.AnchorPoint = Vector2.new(0.5, 0)
+percentLabel.Position = UDim2.new(0.5, 0, 0.72, -24)
+percentLabel.Size = UDim2.new(0.2, 0, 0, 20)
+percentLabel.BackgroundTransparency = 1
+percentLabel.Font = UI.fontBold
+percentLabel.TextSize = 15
+percentLabel.TextColor3 = UI.accent
+percentLabel.Text = &quot;0%&quot;
+percentLabel.Parent = gui
+
+local tip = Instance.new(&quot;TextLabel&quot;)
+tip.Name = &quot;Tip&quot;
+tip.AnchorPoint = Vector2.new(0.5, 1)
+tip.Position = UDim2.new(0.5, 0, 1, -28)
+tip.Size = UDim2.new(0.8, 0, 0, 40)
+tip.BackgroundTransparency = 1
+tip.Font = UI.font
+tip.TextSize = 15
+tip.TextColor3 = Color3.fromRGB(160, 175, 200)
+tip.TextWrapped = true
+tip.Text = LOADING.tips and LOADING.tips[1] or &quot;&quot;
+tip.Parent = gui
+
+-- tips wisselen
+local tipIndex = 1
+task.spawn(function()
+	while gui.Parent do
+		task.wait(4.5)
+		if LOADING.tips and #LOADING.tips &gt; 0 then
+			tipIndex = tipIndex % #LOADING.tips + 1
+			tip.TextTransparency = 1
+			TweenService:Create(tip, TweenInfo.new(0.6), { TextTransparency = 0 }):Play()
+			tip.Text = LOADING.tips[tipIndex]
+		end
+	end
+end)
+
+-- === voortgang ============================================================
+local progress = { index = 0, total = 7 }
+local serverReady = false
+local startedAt = os.clock()
+local finished = false
+
+local function setProgress(index, label, total)
+	progress.index = index
+	progress.total = total or progress.total
+	local ratio = math.clamp(index / progress.total, 0, 1)
+	TweenService:Create(barFill, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {
+		Size = UDim2.fromScale(ratio, 1),
+	}):Play()
+	percentLabel.Text = string.format(&quot;%d%%&quot;, math.floor(ratio * 100))
+	stepLabel.Text = label or &quot;&quot;
+end
+
+local progressEvent = Remotes.get(&quot;RemoteEvent&quot;, &quot;Boot/Progress&quot;)
+if progressEvent then
+	progressEvent.OnClientEvent:Connect(function(payload)
+		if type(payload) ~= &quot;table&quot; then
+			return
+		end
+		if payload.index then
+			setProgress(payload.index, payload.label or &quot;&quot;, payload.total)
+		end
+		if payload.state == &quot;ready&quot; then
+			serverReady = true
+		end
+	end)
+end
+
+local function tryFinish()
+	if finished then
+		return
+	end
+	-- wacht op de GUI&#x27;s van de andere client-scripts
+	local elapsed = 0
+	while elapsed &lt; 3 do
+		local bar = playerGui:FindFirstChild(&quot;RealityBarGui&quot;)
+		local hud = playerGui:FindFirstChild(&quot;HudGui&quot;)
+		if bar and hud then
+			break
+		end
+		task.wait(0.1)
+		elapsed = elapsed + 0.1
+	end
+
+	-- minimaal even zichtbaar, ook als de server razendsnel is
+	local minimum = LOADING.minDuration or 3
+	while os.clock() - startedAt &lt; minimum do
+		task.wait(0.05)
+	end
+
+	finished = true
+	setProgress(progress.total, &quot;klaar — veel plezier&quot;, progress.total)
+	-- ScreenGui heeft geen Transparency: we faden de lagen zelf
+	for _, element in ipairs({ background, title, subtitle, imageFrame, barBack, barFill, stepLabel, percentLabel, tip }) do
+		TweenService:Create(element, TweenInfo.new(LOADING.fadeDuration or 0.8), {
+			BackgroundTransparency = 1,
+			TextTransparency = 1,
+			ImageTransparency = 1,
+		}):Play()
+	end
+	task.wait(LOADING.fadeDuration or 0.8)
+	gui:Destroy()
+	print(&quot;[Loading] klaar, scherm weg&quot;)
+end
+
+task.spawn(function()
+	-- wacht op de server (max 15s), dan alsnog doorgaan
+	local waited = 0
+	while not serverReady and waited &lt; 15 do
+		task.wait(0.1)
+		waited = waited + 0.1
+	end
+	tryFinish()
+end)
+
+setProgress(0, &quot;verbinden met server…&quot;, 7)
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX0000000B">
+				<Properties>
 					<string name="Name">Parkour</string>
 					<ProtectedString name="Source">--[[
 	Parkour.client.lua  —  Shift, C, slides, rolls, vaults en wallruns
@@ -15323,7 +16035,7 @@ end)
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="LocalScript" referent="RBX0000000B">
+			<Item class="LocalScript" referent="RBX0000000C">
 				<Properties>
 					<string name="Name">RealityBar</string>
 					<ProtectedString name="Source">--[[
@@ -15755,6 +16467,128 @@ end)
 
 refreshCharges()
 print(&quot;[RealityBar] GUI klaar. Enter = casten, 1-6 = suggestie.&quot;)
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX0000000D">
+				<Properties>
+					<string name="Name">Wind</string>
+					<ProtectedString name="Source">--[[
+	Wind.client.lua  —  Laat gras, bladeren en takken écht bewegen
+
+	De server zet alleen Attributes op de decor-parts (SwayX/Y/Z = draaipunt,
+	SwayPhase, SwayAmount). Deze client doet de animatie:
+
+	  • verzamelt swayable parts uit Workspace.Chunks
+	  • onthoudt hun rust-CFrame
+	  • elke frame: draai ze om hun basis met een sinusgolf
+	  • alleen binnen Config.Decor.swayRadius van de camera
+	  • maximaal 480 parts per frame (performance-plafond)
+
+	Zo kost het de server 0 CPU en ziet het er toch levend uit.
+]]
+
+local Players = game:GetService(&quot;Players&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+local RunService = game:GetService(&quot;RunService&quot;)
+local Workspace = game:GetService(&quot;Workspace&quot;)
+
+local Config = require(ReplicatedStorage.shared.Config)
+
+local player = Players.LocalPlayer
+local camera = Workspace.CurrentCamera
+
+print(&quot;[Wind] client gestart&quot;)
+
+local DECOR = Config.Decor
+if not DECOR.swayEnabled then
+	return
+end
+
+local MAX_PARTS = 360
+local UPDATE_HZ = 30
+
+local entries = {} -- [part] = { rest = CFrame, pivot = Vector3, phase, amount }
+
+local function addPart(part)
+	if entries[part] then
+		return
+	end
+	if part:GetAttribute(&quot;Sway&quot;) ~= true then
+		return
+	end
+	local px = part:GetAttribute(&quot;SwayX&quot;)
+	local py = part:GetAttribute(&quot;SwayY&quot;)
+	local pz = part:GetAttribute(&quot;SwayZ&quot;)
+	if not (px and py and pz) then
+		return
+	end
+	entries[part] = {
+		rest = part.CFrame,
+		pivot = Vector3.new(px, py, pz),
+		phase = part:GetAttribute(&quot;SwayPhase&quot;) or 0,
+		amount = part:GetAttribute(&quot;SwayAmount&quot;) or 1,
+	}
+end
+
+local function scan(container)
+	for _, descendant in ipairs(container:GetDescendants()) do
+		if descendant:IsA(&quot;BasePart&quot;) then
+			addPart(descendant)
+		end
+	end
+end
+
+local chunkFolder = Workspace:WaitForChild(&quot;Chunks&quot;, 30)
+if chunkFolder then
+	scan(chunkFolder)
+	chunkFolder.DescendantAdded:Connect(function(descendant)
+		if descendant:IsA(&quot;BasePart&quot;) then
+			addPart(descendant)
+		end
+	end)
+	chunkFolder.DescendantRemoving:Connect(function(descendant)
+		entries[descendant] = nil
+	end)
+end
+
+local clock = 0
+local accumulator = 0
+local interval = 1 / UPDATE_HZ
+
+local function update(dt)
+	accumulator = accumulator + dt
+	if accumulator &lt; interval then
+		return
+	end
+	local step = accumulator
+	accumulator = 0
+	clock = clock + step
+
+	local focus = camera and camera.CFrame.Position or Vector3.new()
+	local radiusSq = DECOR.swayRadius * DECOR.swayRadius
+	local budget = MAX_PARTS
+
+	for part, entry in pairs(entries) do
+		if budget &lt;= 0 then
+			break
+		end
+		if not part.Parent then
+			entries[part] = nil
+		elseif (part.Position - focus).MagnitudeSquared &lt;= radiusSq then
+			local angle = math.sin(clock * DECOR.swaySpeed + entry.phase)
+				* DECOR.swayAmplitude
+				* entry.amount
+			local axis = Vector3.new(math.cos(entry.phase), 0, math.sin(entry.phase))
+			local rotation = CFrame.fromAxisAngle(axis, angle)
+			part.CFrame = CFrame.new(entry.pivot) * rotation * (entry.rest - entry.pivot)
+			budget = budget - 1
+		end
+	end
+end
+
+RunService.Heartbeat:Connect(update)
+print(&quot;[Wind] gras en bladeren waaien (&quot; .. MAX_PARTS .. &quot; parts budget)&quot;)
 </ProtectedString>
 				</Properties>
 			</Item>

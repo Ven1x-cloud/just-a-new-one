@@ -103,6 +103,7 @@ function Remotes.initServer()
 		"World/Seed",
 		"World/ChunkInfo",
 		"Effects/Announce",
+		"Boot/Progress",
 	}
 	for _, name in ipairs(events) do
 		Remotes.serverEvent(name)
