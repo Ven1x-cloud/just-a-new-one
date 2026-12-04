@@ -1,0 +1,183 @@
+{
+  "name": "reality-10001",
+  "version": "1.0.0",
+  "generated": "tools/gen_manifest.py",
+  "fileCount": 29,
+  "totalLines": 15408,
+  "files": [
+    {
+      "path": "src/client/Hud.client.lua",
+      "bytes": 6641,
+      "lines": 215,
+      "sha1": "3bd962e6eefd"
+    },
+    {
+      "path": "src/client/Iq.client.lua",
+      "bytes": 7384,
+      "lines": 247,
+      "sha1": "a98263462728"
+    },
+    {
+      "path": "src/client/Parkour.client.lua",
+      "bytes": 4858,
+      "lines": 163,
+      "sha1": "85762918f3bb"
+    },
+    {
+      "path": "src/client/RealityBar.client.lua",
+      "bytes": 12760,
+      "lines": 428,
+      "sha1": "b7c2528fb060"
+    },
+    {
+      "path": "src/server/Main.server.lua",
+      "bytes": 4336,
+      "lines": 136,
+      "sha1": "c39700b43e49"
+    },
+    {
+      "path": "src/server/Systems/Effects.lua",
+      "bytes": 5193,
+      "lines": 179,
+      "sha1": "9c13f07e0bcd"
+    },
+    {
+      "path": "src/server/Systems/PlayerState.lua",
+      "bytes": 5006,
+      "lines": 188,
+      "sha1": "d62ac9967555"
+    },
+    {
+      "path": "src/server/Systems/RealityBar.lua",
+      "bytes": 4602,
+      "lines": 180,
+      "sha1": "d4355d6eb4e0"
+    },
+    {
+      "path": "src/server/Systems/effects/aircraft.lua",
+      "bytes": 5895,
+      "lines": 197,
+      "sha1": "9a9b088987f0"
+    },
+    {
+      "path": "src/server/Systems/effects/buff.lua",
+      "bytes": 5089,
+      "lines": 136,
+      "sha1": "f004f0717887"
+    },
+    {
+      "path": "src/server/Systems/effects/core.lua",
+      "bytes": 10896,
+      "lines": 352,
+      "sha1": "8e2fc353ac14"
+    },
+    {
+      "path": "src/server/Systems/effects/device.lua",
+      "bytes": 4899,
+      "lines": 174,
+      "sha1": "8f3275df5032"
+    },
+    {
+      "path": "src/server/Systems/effects/disaster.lua",
+      "bytes": 5536,
+      "lines": 178,
+      "sha1": "207ffcdb65fa"
+    },
+    {
+      "path": "src/server/Systems/effects/generic.lua",
+      "bytes": 2495,
+      "lines": 82,
+      "sha1": "7c07e22a5d85"
+    },
+    {
+      "path": "src/server/Systems/effects/structure.lua",
+      "bytes": 3416,
+      "lines": 111,
+      "sha1": "fe270e8e81c4"
+    },
+    {
+      "path": "src/server/Systems/effects/vehicle.lua",
+      "bytes": 4675,
+      "lines": 136,
+      "sha1": "e99e9ef9cd0a"
+    },
+    {
+      "path": "src/server/Systems/effects/weapon.lua",
+      "bytes": 2918,
+      "lines": 95,
+      "sha1": "286d0e5155ea"
+    },
+    {
+      "path": "src/server/World/ChunkStreamer.lua",
+      "bytes": 6638,
+      "lines": 243,
+      "sha1": "98ab08e25914"
+    },
+    {
+      "path": "src/server/World/Noise.lua",
+      "bytes": 2180,
+      "lines": 89,
+      "sha1": "4b8955839c41"
+    },
+    {
+      "path": "src/server/World/SafeZone.lua",
+      "bytes": 3567,
+      "lines": 116,
+      "sha1": "fe5acd49c066"
+    },
+    {
+      "path": "src/server/World/Seed.lua",
+      "bytes": 2665,
+      "lines": 89,
+      "sha1": "6f2f30875627"
+    },
+    {
+      "path": "src/server/World/TerrainGenerator.lua",
+      "bytes": 7149,
+      "lines": 244,
+      "sha1": "a92e9b5c462e"
+    },
+    {
+      "path": "src/shared/Build.lua",
+      "bytes": 3206,
+      "lines": 106,
+      "sha1": "e0b1c9b99de4"
+    },
+    {
+      "path": "src/shared/Config.lua",
+      "bytes": 3873,
+      "lines": 102,
+      "sha1": "4207d396ecec"
+    },
+    {
+      "path": "src/shared/Fuzzy.lua",
+      "bytes": 11745,
+      "lines": 489,
+      "sha1": "4ab09664c1fe"
+    },
+    {
+      "path": "src/shared/Remotes.lua",
+      "bytes": 3013,
+      "lines": 115,
+      "sha1": "047ab38e9361"
+    },
+    {
+      "path": "src/shared/Synonyms.lua",
+      "bytes": 4970,
+      "lines": 191,
+      "sha1": "5f0b699568ff"
+    },
+    {
+      "path": "src/shared/WordDatabase.lua",
+      "bytes": 662154,
+      "lines": 10221,
+      "sha1": "1acbecf93323"
+    },
+    {
+      "path": "src/shared/WordResolver.lua",
+      "bytes": 5470,
+      "lines": 206,
+      "sha1": "31bcf9760b48"
+    }
+  ]
+}

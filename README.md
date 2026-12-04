@@ -32,16 +32,22 @@ Stage 2/3: het systeem werkt, de content is compleet, de art is nog placeholder.
 
 ## Snel starten
 
+### Zonder terminal: de Studio-plugin (aanrader)
+
+1. Download `plugin/RealitySync.plugin.lua` uit deze repo (Raw → Save as…).
+2. Studio → **Plugins** → **Plugins Folder** → sleep het bestand erin.
+3. Studio herstarten → toolbar **REALITY 10001** → **Sync van GitHub**.
+4. Daarna **Play**. Klaar.
+
+Volledige uitleg: [`plugin/README.md`](plugin/README.md)
+
+### Met terminal (Rojo of tests)
+
 ```bash
-# 1. woordenlijst -> database (alleen nodig als je een .md aanpast)
-python3 tools/build_word_database.py
-
-# 2. de matcher testen (draait de echte Lua-code)
-python3 tools/test_fuzzy.py
-
-# 3. in Roblox: Rojo
-rojo serve
-# daarna in Studio: Rojo -> Connect
+python3 tools/build_word_database.py   # WORDS_*.md -> WordDatabase.lua
+python3 tools/test_fuzzy.py            # typo-tolerantie testen
+python3 tools/gen_manifest.py          # plugin/manifest.json verversen
+rojo serve                             # of: Rojo -> Connect in Studio
 ```
 
 ## Projectstructuur
@@ -65,9 +71,16 @@ src/
     Hud.client.lua          level, xp, sector, buffs
     Parkour.client.lua      sprint, prone, slide, roll, vault, wallrun
     Iq.client.lua           hack-overlay met X-Ray
+plugin/
+  RealitySync.plugin.lua   Studio-plugin: GitHub -> Studio in één klik
+  manifest.json            bestandslijst (GEGENEREERD)
+  README.md                installatie + probleemoplossing
 tools/
   build_word_database.py   WORDS_*.md -> WordDatabase.lua
+  gen_manifest.py          src/ -> plugin/manifest.json
   test_fuzzy.py            50+ typo-tests + 2.000 typefouten benchmark
+  test_corpus.py           alle 10.001 woorden vinden zichzelf
+  test_plugin.py           pad-classificatie + manifest-freshness
 docs/
   PROJECT_MAP.md           "welk ding heet hoe en waar staat het?"
 GAME_DESIGN.md             het volledige design (Nederlands)

@@ -181,3 +181,36 @@ Huidige score: **98,7%** van de gesimuleerde typefouten wordt correct herkend,
 - echte 3D-assets voor de populairste 200 woorden
 - server-authoritative vehicle physics (nu Roblox-standaard)
 ```
+
+---
+
+## 6. De Studio-plugin (`plugin/`)
+
+Naast Rojo is er een kant-en-klare plugin die de repo **direct uit GitHub** in
+Studio zet. Geen terminal nodig.
+
+| In-game resultaat | Bron | Plugin-bestand |
+|---|---|---|
+| `ReplicatedStorage.shared.*` (ModuleScripts) | `src/shared/*.lua` | `plugin/RealitySync.plugin.lua` |
+| `ServerScriptService.*` (Scripts) | `src/server/**/*.lua` | idem |
+| `StarterPlayer.StarterPlayerScripts.*` (LocalScripts) | `src/client/*.client.lua` | idem |
+| `Workspace.Spawn` + Lighting | gegenereerd door de plugin | idem |
+| Bestandslijst die de plugin leest | `plugin/manifest.json` (gegenereerd) | `tools/gen_manifest.py` |
+
+**Naamgeving in de plugin:**
+
+| Bestand | Wordt in Studio |
+|---|---|
+| `src/shared/Fuzzy.lua` | `ReplicatedStorage.shared.Fuzzy` (ModuleScript) |
+| `src/server/Main.server.lua` | `ServerScriptService.Main` (Script) |
+| `src/server/World/Seed.lua` | `ServerScriptService.World.Seed` (ModuleScript) |
+| `src/client/Hud.client.lua` | `StarterPlayer.StarterPlayerScripts.Hud` (LocalScript) |
+
+Het manifest wordt **gegenereerd**, niet met de hand geschreven:
+
+```bash
+python3 tools/gen_manifest.py   # src/ -> plugin/manifest.json
+python3 tools/test_plugin.py    # test pad-classificatie + manifest-freshness
+```
+
+Installatie-instructies: zie `plugin/README.md`.
