@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "generated": "tools/gen_manifest.py",
   "fileCount": 33,
-  "totalLines": 16437,
+  "totalLines": 16711,
   "files": [
     {
       "path": "src/client/Boot.client.lua",
@@ -13,9 +13,9 @@
     },
     {
       "path": "src/client/Hud.client.lua",
-      "bytes": 6672,
-      "lines": 217,
-      "sha1": "dfa84230b7ba"
+      "bytes": 9208,
+      "lines": 286,
+      "sha1": "7c07d5fb1b31"
     },
     {
       "path": "src/client/Iq.client.lua",
@@ -25,9 +25,9 @@
     },
     {
       "path": "src/client/LoadingScreen.client.lua",
-      "bytes": 11668,
-      "lines": 391,
-      "sha1": "891f34fc4026"
+      "bytes": 11809,
+      "lines": 397,
+      "sha1": "8aaeb5905c32"
     },
     {
       "path": "src/client/Parkour.client.lua",
@@ -37,9 +37,9 @@
     },
     {
       "path": "src/client/RealityBar.client.lua",
-      "bytes": 12798,
-      "lines": 430,
-      "sha1": "7fdb3cf585f1"
+      "bytes": 18578,
+      "lines": 611,
+      "sha1": "4a49867322c5"
     },
     {
       "path": "src/client/Wind.client.lua",
@@ -169,9 +169,9 @@
     },
     {
       "path": "src/shared/Config.lua",
-      "bytes": 5662,
-      "lines": 147,
-      "sha1": "f3d1ed4afbc8"
+      "bytes": 6425,
+      "lines": 165,
+      "sha1": "d99a0a40a4f5"
     },
     {
       "path": "src/shared/Fuzzy.lua",

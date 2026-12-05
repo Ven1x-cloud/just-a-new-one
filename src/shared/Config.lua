@@ -12,8 +12,9 @@ Config.RealityBar = {
 	cooldown = 30, -- seconden per charge
 	maxCharges = 3, -- stapelbaar tot 3
 	chargeRegen = 30, -- zelfde als cooldown, los gehouden voor tuning
-	typingDebounce = 0.15, -- seconden voordat autocomplete start
-	hintAfterChars = 2, -- hoeveel letters voor de eerste hint
+	typingDebounce = 0.15, -- (niet meer gebruikt) oude autocomplete-vertraging
+	hintAfterChars = 2, -- (niet meer gebruikt) oude hint-drempel
+	liveHints = false, -- GEEN woorden laten zien tijdens het typen; jij bedenkt ze zelf
 	castLockout = 0.35, -- anti-dubbel-typen na een cast
 }
 
@@ -42,6 +43,12 @@ Config.World = {
 }
 
 -- === Laadscherm =============================================================
+-- Winkel: knop staat er al, de inhoud komt in stage 4.
+Config.Shop = {
+	label = "SHOP",
+	hint = "winkel opent in stage 4",
+}
+
 Config.Loading = {
 	-- Zet hier je Roblox-asset-ID neer zodra je de thumbnail hebt geüpload,
 	-- bijvoorbeeld "rbxassetid://1234567890". Leeg = geanimeerde sterrenachtergrond.
@@ -49,7 +56,8 @@ Config.Loading = {
 	title = "REALITY 10001",
 	subtitle = "typ de wereld bij elkaar",
 	minDuration = 3.5, -- seconden; nooit korter, ook al is de server sneller
-	fadeDuration = 0.8,
+	holdDuration = 1, -- seconde wachten op "100%" voordat het faden begint
+	fadeDuration = 2.5, -- fade-duur (ruim binnen 5 seconden)
 	tips = {
 		"Typ fout — het systeem snapt je toch. bugi = bugy.",
 		"3 charges, 30 seconden per charge. Spaar ze op.",
@@ -141,6 +149,16 @@ Config.UI = {
 	font = safeFont("GothamMedium", safeFont("Gotham")),
 	fontBold = safeFont("GothamBold", safeFont("Gotham")),
 	mono = safeFont("Code", safeFont("Gotham")),
+
+	-- Reality Bar-stijl: zwarte letters in een mat-doorzichtige bel met witte rand
+	frost = Color3.fromRGB(240, 243, 248),
+	frostTransparency = 0.16,
+	strokeWhite = Color3.fromRGB(255, 255, 255),
+	ink = Color3.fromRGB(16, 16, 18),
+	inkSoft = Color3.fromRGB(92, 96, 106),
+	chargeDot = Color3.fromRGB(124, 18, 24),
+	chargeDotEmpty = Color3.fromRGB(58, 24, 26),
+	keyboard = true, -- mini-toetsenbord dat oplicht tijdens typen
 }
 
 return Config

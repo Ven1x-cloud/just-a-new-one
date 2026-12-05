@@ -30,6 +30,10 @@ Stage 2/3: het systeem werkt, de content is compleet, de art is nog placeholder.
 | `"iq"` / `"hack"` overlay | ✅ |
 | Laadscherm met echte laadstappen (1/7 … 7/7) | ✅ |
 | Thumbnail-ID ingesteld (`Config.Loading.imageId`) | ✅ |
+| Reality Bar in "frost"-stijl: witte bel, zwarte letters, rode stippen + timer | ✅ |
+| Mini-toetsenbord dat oplicht tijdens typen | ✅ |
+| Geen woordsuggesties meer tijdens typen (zelf bedenken) | ✅ |
+| Winkelknop rechtsboven (inhoud volgt) | ✅ |
 | 3D-gras dat waait, unieke bomen, stuivend zand | ✅ |
 | Combat-hitreg, shop, 3D-assets | ⏳ stage 3 |
 

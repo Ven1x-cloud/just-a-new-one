@@ -147,8 +147,9 @@ Config.RealityBar = {
 	cooldown = 30, -- seconden per charge
 	maxCharges = 3, -- stapelbaar tot 3
 	chargeRegen = 30, -- zelfde als cooldown, los gehouden voor tuning
-	typingDebounce = 0.15, -- seconden voordat autocomplete start
-	hintAfterChars = 2, -- hoeveel letters voor de eerste hint
+	typingDebounce = 0.15, -- (niet meer gebruikt) oude autocomplete-vertraging
+	hintAfterChars = 2, -- (niet meer gebruikt) oude hint-drempel
+	liveHints = false, -- GEEN woorden laten zien tijdens het typen; jij bedenkt ze zelf
 	castLockout = 0.35, -- anti-dubbel-typen na een cast
 }
 
@@ -177,6 +178,12 @@ Config.World = {
 }
 
 -- === Laadscherm =============================================================
+-- Winkel: knop staat er al, de inhoud komt in stage 4.
+Config.Shop = {
+	label = &quot;SHOP&quot;,
+	hint = &quot;winkel opent in stage 4&quot;,
+}
+
 Config.Loading = {
 	-- Zet hier je Roblox-asset-ID neer zodra je de thumbnail hebt geüpload,
 	-- bijvoorbeeld &quot;rbxassetid://1234567890&quot;. Leeg = geanimeerde sterrenachtergrond.
@@ -184,7 +191,8 @@ Config.Loading = {
 	title = &quot;REALITY 10001&quot;,
 	subtitle = &quot;typ de wereld bij elkaar&quot;,
 	minDuration = 3.5, -- seconden; nooit korter, ook al is de server sneller
-	fadeDuration = 0.8,
+	holdDuration = 1, -- seconde wachten op &quot;100%&quot; voordat het faden begint
+	fadeDuration = 2.5, -- fade-duur (ruim binnen 5 seconden)
 	tips = {
 		&quot;Typ fout — het systeem snapt je toch. bugi = bugy.&quot;,
 		&quot;3 charges, 30 seconden per charge. Spaar ze op.&quot;,
@@ -276,6 +284,16 @@ Config.UI = {
 	font = safeFont(&quot;GothamMedium&quot;, safeFont(&quot;Gotham&quot;)),
 	fontBold = safeFont(&quot;GothamBold&quot;, safeFont(&quot;Gotham&quot;)),
 	mono = safeFont(&quot;Code&quot;, safeFont(&quot;Gotham&quot;)),
+
+	-- Reality Bar-stijl: zwarte letters in een mat-doorzichtige bel met witte rand
+	frost = Color3.fromRGB(240, 243, 248),
+	frostTransparency = 0.16,
+	strokeWhite = Color3.fromRGB(255, 255, 255),
+	ink = Color3.fromRGB(16, 16, 18),
+	inkSoft = Color3.fromRGB(92, 96, 106),
+	chargeDot = Color3.fromRGB(124, 18, 24),
+	chargeDotEmpty = Color3.fromRGB(58, 24, 26),
+	keyboard = true, -- mini-toetsenbord dat oplicht tijdens typen
 }
 
 return Config
@@ -15065,6 +15083,7 @@ end)
 local Players = game:GetService(&quot;Players&quot;)
 local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
 local RunService = game:GetService(&quot;RunService&quot;)
+local TweenService = game:GetService(&quot;TweenService&quot;)
 
 local Config = require(ReplicatedStorage.shared.Config)
 local Remotes = require(ReplicatedStorage.shared.Remotes)
@@ -15266,6 +15285,74 @@ RunService.Heartbeat:Connect(function(dt)
 		lastBuffCheck = 0
 		updateBuffs()
 	end
+end)
+
+-- === winkel-knop (rechtsboven) ============================================
+-- Zelfde stijl als de Reality Bar: mat-doorzichtig wit, witte rand, zwarte letters.
+-- De inhoud van de winkel komt in stage 4; de knop doet nu al iets zichtbaars.
+local shopButton = Instance.new(&quot;TextButton&quot;)
+shopButton.Name = &quot;ShopButton&quot;
+shopButton.AnchorPoint = Vector2.new(1, 0)
+shopButton.Position = UDim2.new(1, -16, 0, 16)
+shopButton.Size = UDim2.fromOffset(136, 46)
+shopButton.BackgroundColor3 = UI.frost
+shopButton.BackgroundTransparency = 0.16
+shopButton.BorderSizePixel = 0
+shopButton.AutoButtonColor = false
+shopButton.Font = UI.fontBold
+shopButton.TextSize = 15
+shopButton.TextColor3 = UI.ink
+shopButton.Text = Config.Shop.label .. &quot;   ▸&quot;
+shopButton.Parent = gui
+
+local shopCorner = Instance.new(&quot;UICorner&quot;)
+shopCorner.CornerRadius = UDim.new(0, 12)
+shopCorner.Parent = shopButton
+
+local shopStroke = Instance.new(&quot;UIStroke&quot;)
+shopStroke.Color = UI.strokeWhite
+shopStroke.Thickness = 2
+shopStroke.Transparency = 0.08
+shopStroke.Parent = shopButton
+
+local shopGlass = Instance.new(&quot;UIGradient&quot;)
+shopGlass.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(224, 230, 240)),
+})
+shopGlass.Rotation = 90
+shopGlass.Parent = shopButton
+
+-- klein donkerrode puntje als &quot;er is nog niets gekocht&quot;-indicator
+local shopDot = Instance.new(&quot;Frame&quot;)
+shopDot.Name = &quot;Dot&quot;
+shopDot.AnchorPoint = Vector2.new(1, 0)
+shopDot.Position = UDim2.new(1, -10, 0, 10)
+shopDot.Size = UDim2.fromOffset(8, 8)
+shopDot.BackgroundColor3 = UI.chargeDot
+shopDot.BorderSizePixel = 0
+shopDot.Parent = shopButton
+
+local shopDotCorner = Instance.new(&quot;UICorner&quot;)
+shopDotCorner.CornerRadius = UDim.new(1, 0)
+shopDotCorner.Parent = shopDot
+
+shopButton.MouseEnter:Connect(function()
+	TweenService:Create(shopButton, TweenInfo.new(0.15), { BackgroundTransparency = 0.04 }):Play()
+end)
+
+shopButton.MouseLeave:Connect(function()
+	TweenService:Create(shopButton, TweenInfo.new(0.2), { BackgroundTransparency = 0.16 }):Play()
+end)
+
+shopButton.MouseButton1Click:Connect(function()
+	print(&quot;[Shop] knop ingedrukt — inhoud komt in stage 4&quot;)
+	shopButton.Text = Config.Shop.hint
+	TweenService:Create(shopButton, TweenInfo.new(0.12), { BackgroundTransparency = 0 }):Play()
+	task.delay(1.4, function()
+		shopButton.Text = Config.Shop.label .. &quot;   ▸&quot;
+		TweenService:Create(shopButton, TweenInfo.new(0.3), { BackgroundTransparency = 0.16 }):Play()
+	end)
 end)
 </ProtectedString>
 				</Properties>
@@ -15897,7 +15984,13 @@ local function tryFinish()
 	finished = true
 	setProgress(progress.total, &quot;klaar — veel plezier&quot;, progress.total)
 
-	local duration = LOADING.fadeDuration or 0.8
+	-- Eerst even blijven staan op 100%, dan rustig wegfaden.
+	local hold = LOADING.holdDuration or 1
+	if hold &gt; 0 then
+		task.wait(hold)
+	end
+
+	local duration = LOADING.fadeDuration or 2.5
 	fadeOutAndDestroy(duration)
 end
 
@@ -16094,22 +16187,21 @@ end)
 				<Properties>
 					<string name="Name">RealityBar</string>
 					<ProtectedString name="Source">--[[
-	RealityBar.client.lua  —  De GUI die de speler ziet (en waar hij in typt)
+	RealityBar.client.lua  —  De GUI waarin je typt
 
-	Onderdelen (allemaal in code gebouwd, geen .rbxm):
-	  RealityBarGui (ScreenGui)
-	    └ Panel (Frame)
-	        ├ Charges (Frame met 3 pips + cooldown-ring)
-	        ├ Input (TextBox)          &quot;typ hier...&quot;
-	        ├ Hints (Frame met 6 rijen) suggesties, klikbaar of via 1-6
-	        └ Toast (TextLabel)        resultaat / &quot;bedoelde je...?&quot;
-	  FuzzyBadge (TextLabel)           verschijnt als de match fuzzy was
+	Stijl (zoals gevraagd):
+	  • mat-doorzichtige witte bel met witte rand
+	  • zwarte letters erin
+	  • daaronder drie donkerrode stippen (charges)
+	  • onder de stippen de timer tot de volgende charge
+	  • een mini-toetsenbord dat oplicht terwijl je typt
 
-	Gedrag:
-	  • Enter = casten
-	  • 1 t/m 6 = suggestie kiezen
-	  • Escape = sluiten
-	  • tijdens typen vraagt de client (debounced) om autocomplete
+	Belangrijk: er worden GEEN woorden meer gesuggereerd tijdens het typen.
+	Je moet zelf op woorden komen. Pas als je op Enter drukt en je typfout is
+	dubbelzinnig, krijg je een keuzemenu (dat is de typo-tolerantie, geen hint).
+
+	  Interface-namen (blijven gelijk, zie docs/PROJECT_MAP.md):
+	    RealityBarGui.Panel.Input, .Charges.Pip1..3, .Keyboard, .Hints, .Toast
 ]]
 
 local Players = game:GetService(&quot;Players&quot;)
@@ -16130,10 +16222,15 @@ local castEvent = Remotes.get(&quot;RemoteEvent&quot;, &quot;RealityBar/Cast&quo
 local resultEvent = Remotes.get(&quot;RemoteEvent&quot;, &quot;RealityBar/Result&quot;)
 local chargesEvent = Remotes.get(&quot;RemoteEvent&quot;, &quot;RealityBar/Charges&quot;)
 local stateEvent = Remotes.get(&quot;RemoteEvent&quot;, &quot;Player/State&quot;)
-local autocomplete = Remotes.get(&quot;RemoteFunction&quot;, &quot;RealityBar/Autocomplete&quot;)
 local announceEvent = Remotes.get(&quot;RemoteEvent&quot;, &quot;Effects/Announce&quot;)
 
 local UI = Config.UI
+
+local PANEL_WIDTH = 540
+local PANEL_HEIGHT = 224
+local KEY_SIZE = 20
+local KEY_GAP = 4
+local KEY_STEP = KEY_SIZE + KEY_GAP
 
 -- === GUI bouwen ============================================================
 local gui = Instance.new(&quot;ScreenGui&quot;)
@@ -16143,109 +16240,261 @@ gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = playerGui
 
+-- zachte schaduw onder de bel
+local shadow = Instance.new(&quot;Frame&quot;)
+shadow.Name = &quot;PanelShadow&quot;
+shadow.AnchorPoint = Vector2.new(0.5, 1)
+shadow.Position = UDim2.new(0.5, 2, 1, -20)
+shadow.Size = UDim2.fromOffset(PANEL_WIDTH + 8, PANEL_HEIGHT)
+shadow.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+shadow.BackgroundTransparency = 0.62
+shadow.BorderSizePixel = 0
+shadow.ZIndex = 1
+shadow.Parent = gui
+
+local shadowCorner = Instance.new(&quot;UICorner&quot;)
+shadowCorner.CornerRadius = UDim.new(0, 20)
+shadowCorner.Parent = shadow
+
+-- de mat-doorzichtige bel
 local panel = Instance.new(&quot;Frame&quot;)
 panel.Name = &quot;Panel&quot;
 panel.AnchorPoint = Vector2.new(0.5, 1)
 panel.Position = UDim2.new(0.5, 0, 1, -24)
-panel.Size = UDim2.fromOffset(520, 132)
-panel.BackgroundColor3 = UI.panel
-panel.BackgroundTransparency = 0.08
+panel.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT)
+panel.BackgroundColor3 = UI.frost
+panel.BackgroundTransparency = UI.frostTransparency
 panel.BorderSizePixel = 0
+panel.ZIndex = 2
 panel.Parent = gui
 
 local corner = Instance.new(&quot;UICorner&quot;)
-corner.CornerRadius = UDim.new(0, 14)
+corner.CornerRadius = UDim.new(0, 18)
 corner.Parent = panel
 
 local stroke = Instance.new(&quot;UIStroke&quot;)
-stroke.Color = UI.accent
-stroke.Thickness = 1.5
-stroke.Transparency = 0.45
+stroke.Name = &quot;WhiteBorder&quot;
+stroke.Color = UI.strokeWhite
+stroke.Thickness = 2
+stroke.Transparency = 0.05
 stroke.Parent = panel
 
--- charges
-local chargesFrame = Instance.new(&quot;Frame&quot;)
-chargesFrame.Name = &quot;Charges&quot;
-chargesFrame.Position = UDim2.fromOffset(16, 12)
-chargesFrame.Size = UDim2.fromOffset(180, 22)
-chargesFrame.BackgroundTransparency = 1
-chargesFrame.Parent = panel
+local glass = Instance.new(&quot;UIGradient&quot;)
+glass.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(222, 228, 238)),
+})
+glass.Rotation = 90
+glass.Parent = panel
 
-local pips = {}
-for i = 1, Config.RealityBar.maxCharges do
-	local pip = Instance.new(&quot;Frame&quot;)
-	pip.Name = &quot;Pip&quot; .. i
-	pip.Position = UDim2.fromOffset((i - 1) * 32, 0)
-	pip.Size = UDim2.fromOffset(26, 18)
-	pip.BackgroundColor3 = UI.accent
-	pip.BorderSizePixel = 0
-	pip.Parent = chargesFrame
+-- kopregel
+local header = Instance.new(&quot;TextLabel&quot;)
+header.Name = &quot;Header&quot;
+header.Position = UDim2.fromOffset(20, 10)
+header.Size = UDim2.fromOffset(220, 16)
+header.BackgroundTransparency = 1
+header.Font = UI.mono
+header.TextSize = 11
+header.TextColor3 = UI.inkSoft
+header.TextXAlignment = Enum.TextXAlignment.Left
+header.Text = &quot;REALITY BAR   ·   typ zelf een woord&quot;
+header.ZIndex = 3
+header.Parent = panel
 
-	local pipCorner = Instance.new(&quot;UICorner&quot;)
-	pipCorner.CornerRadius = UDim.new(0, 5)
-	pipCorner.Parent = pip
-
-	pips[i] = pip
-end
-
-local cooldownLabel = Instance.new(&quot;TextLabel&quot;)
-cooldownLabel.Name = &quot;Cooldown&quot;
-cooldownLabel.Position = UDim2.fromOffset(110, 0)
-cooldownLabel.Size = UDim2.fromOffset(120, 20)
-cooldownLabel.BackgroundTransparency = 1
-cooldownLabel.Font = UI.mono
-cooldownLabel.TextSize = 14
-cooldownLabel.TextColor3 = UI.textDim
-cooldownLabel.TextXAlignment = Enum.TextXAlignment.Left
-cooldownLabel.Text = &quot;&quot;
-cooldownLabel.Parent = chargesFrame
-
--- level
 local levelLabel = Instance.new(&quot;TextLabel&quot;)
 levelLabel.Name = &quot;Level&quot;
 levelLabel.AnchorPoint = Vector2.new(1, 0)
-levelLabel.Position = UDim2.new(1, -16, 0, 10)
-levelLabel.Size = UDim2.fromOffset(260, 22)
+levelLabel.Position = UDim2.new(1, -20, 0, 10)
+levelLabel.Size = UDim2.fromOffset(280, 16)
 levelLabel.BackgroundTransparency = 1
 levelLabel.Font = UI.fontBold
-levelLabel.TextSize = 15
-levelLabel.TextColor3 = UI.text
+levelLabel.TextSize = 12
+levelLabel.TextColor3 = UI.ink
 levelLabel.TextXAlignment = Enum.TextXAlignment.Right
-levelLabel.Text = &quot;Word Level 0&quot;
+levelLabel.Text = &quot;WORD LEVEL 0&quot;
+levelLabel.ZIndex = 3
 levelLabel.Parent = panel
 
--- input
+-- invoerveld: zwarte letters
 local input = Instance.new(&quot;TextBox&quot;)
 input.Name = &quot;Input&quot;
-input.Position = UDim2.fromOffset(16, 44)
-input.Size = UDim2.new(1, -32, 0, 42)
-input.BackgroundColor3 = UI.panelLight
+input.Position = UDim2.fromOffset(20, 32)
+input.Size = UDim2.new(1, -40, 0, 46)
+input.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+input.BackgroundTransparency = 0.45
 input.BorderSizePixel = 0
 input.Font = UI.fontBold
-input.TextSize = 20
-input.TextColor3 = UI.text
-input.PlaceholderText = &quot;typ een woord…  (bugy, fly, tornado, apocalypse)&quot;
-input.PlaceholderColor3 = UI.textDim
+input.TextSize = 22
+input.TextColor3 = UI.ink
+input.PlaceholderText = &quot;typ een woord…&quot;
+input.PlaceholderColor3 = UI.inkSoft
 input.Text = &quot;&quot;
 input.ClearTextOnFocus = false
+input.TextXAlignment = Enum.TextXAlignment.Left
+input.ZIndex = 3
 input.Parent = panel
 
 local inputCorner = Instance.new(&quot;UICorner&quot;)
 inputCorner.CornerRadius = UDim.new(0, 10)
 inputCorner.Parent = input
 
+local inputStroke = Instance.new(&quot;UIStroke&quot;)
+inputStroke.Name = &quot;FieldBorder&quot;
+inputStroke.Color = UI.strokeWhite
+inputStroke.Thickness = 1.5
+inputStroke.Transparency = 0.15
+inputStroke.Parent = input
+
 local inputPadding = Instance.new(&quot;UIPadding&quot;)
 inputPadding.PaddingLeft = UDim.new(0, 14)
 inputPadding.PaddingRight = UDim.new(0, 14)
 inputPadding.Parent = input
 
--- hints
+-- charges: donkerrode stippen
+local chargesFrame = Instance.new(&quot;Frame&quot;)
+chargesFrame.Name = &quot;Charges&quot;
+chargesFrame.Position = UDim2.fromOffset(20, 88)
+chargesFrame.Size = UDim2.fromOffset(200, 16)
+chargesFrame.BackgroundTransparency = 1
+chargesFrame.ZIndex = 3
+chargesFrame.Parent = panel
+
+local pips = {}
+for i = 1, Config.RealityBar.maxCharges do
+	local pip = Instance.new(&quot;Frame&quot;)
+	pip.Name = &quot;Pip&quot; .. i
+	pip.Position = UDim2.fromOffset((i - 1) * 26, 0)
+	pip.Size = UDim2.fromOffset(15, 15)
+	pip.BackgroundColor3 = UI.chargeDot
+	pip.BorderSizePixel = 0
+	pip.ZIndex = 3
+	pip.Parent = chargesFrame
+
+	local pipCorner = Instance.new(&quot;UICorner&quot;)
+	pipCorner.CornerRadius = UDim.new(1, 0)
+	pipCorner.Parent = pip
+
+	local pipStroke = Instance.new(&quot;UIStroke&quot;)
+	pipStroke.Name = &quot;DotBorder&quot;
+	pipStroke.Color = UI.strokeWhite
+	pipStroke.Thickness = 1
+	pipStroke.Transparency = 0.25
+	pipStroke.Parent = pip
+
+	pips[i] = pip
+end
+
+-- timer onder de stippen
+local cooldownLabel = Instance.new(&quot;TextLabel&quot;)
+cooldownLabel.Name = &quot;Cooldown&quot;
+cooldownLabel.Position = UDim2.fromOffset(20, 106)
+cooldownLabel.Size = UDim2.fromOffset(320, 16)
+cooldownLabel.BackgroundTransparency = 1
+cooldownLabel.Font = UI.mono
+cooldownLabel.TextSize = 12
+cooldownLabel.TextColor3 = UI.chargeDot
+cooldownLabel.TextXAlignment = Enum.TextXAlignment.Left
+cooldownLabel.Text = &quot;&quot;
+cooldownLabel.ZIndex = 3
+cooldownLabel.Parent = panel
+
+-- === mini-toetsenbord ======================================================
+local keyboard = Instance.new(&quot;Frame&quot;)
+keyboard.Name = &quot;Keyboard&quot;
+keyboard.Position = UDim2.fromOffset(20, 126)
+keyboard.Size = UDim2.fromOffset(PANEL_WIDTH - 40, 70)
+keyboard.BackgroundTransparency = 1
+keyboard.ZIndex = 3
+keyboard.Parent = panel
+
+local keyFrames = {}
+local keyLabels = {}
+
+local function makeKey(letter, x, y, width)
+	local key = Instance.new(&quot;Frame&quot;)
+	key.Name = &quot;Key_&quot; .. letter
+	key.Position = UDim2.fromOffset(x, y)
+	key.Size = UDim2.fromOffset(width or KEY_SIZE, KEY_SIZE)
+	key.BackgroundColor3 = UI.ink
+	key.BackgroundTransparency = 0.62
+	key.BorderSizePixel = 0
+	key.ZIndex = 3
+	key.Parent = keyboard
+
+	local keyCorner = Instance.new(&quot;UICorner&quot;)
+	keyCorner.CornerRadius = UDim.new(0, 5)
+	keyCorner.Parent = key
+
+	local label = Instance.new(&quot;TextLabel&quot;)
+	label.Name = &quot;Label&quot;
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = UI.fontBold
+	label.TextSize = 11
+	label.TextColor3 = Color3.fromRGB(245, 246, 250)
+	label.Text = letter
+	label.ZIndex = 4
+	label.Parent = key
+
+	keyFrames[letter] = key
+	keyLabels[letter] = label
+	return key
+end
+
+local ROW1 = &quot;QWERTYUIOP&quot;
+local ROW2 = &quot;ASDFGHJKL&quot;
+local ROW3 = &quot;ZXCVBNM&quot;
+
+for index = 1, #ROW1 do
+	makeKey(ROW1:sub(index, index), (index - 1) * KEY_STEP, 0)
+end
+for index = 1, #ROW2 do
+	makeKey(ROW2:sub(index, index), (index - 1) * KEY_STEP + 12, KEY_STEP)
+end
+for index = 1, #ROW3 do
+	makeKey(ROW3:sub(index, index), (index - 1) * KEY_STEP + 30, KEY_STEP * 2)
+end
+
+local backspaceKey = makeKey(&quot;⌫&quot;, 30 + #ROW3 * KEY_STEP, KEY_STEP * 2, 30)
+local enterKey = makeKey(&quot;⏎&quot;, 30 + #ROW3 * KEY_STEP + 34, KEY_STEP * 2, 44)
+
+local function flashKey(name)
+	local key = keyFrames[name]
+	if not key then
+		return
+	end
+	local label = keyLabels[name]
+	key.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	key.BackgroundTransparency = 0
+	if label then
+		label.TextColor3 = UI.ink
+	end
+	task.delay(0.09, function()
+		if not key.Parent then
+			return
+		end
+		TweenService:Create(key, TweenInfo.new(0.26, Enum.EasingStyle.Quad), {
+			BackgroundTransparency = 0.62,
+		}):Play()
+		TweenService:Create(key, TweenInfo.new(0.26), {
+			BackgroundColor3 = UI.ink,
+		}):Play()
+		if label then
+			TweenService:Create(label, TweenInfo.new(0.26), {
+				TextColor3 = Color3.fromRGB(245, 246, 250),
+			}):Play()
+		end
+	end)
+end
+
+-- hints (alleen ná een cast, nooit tijdens het typen)
 local hints = Instance.new(&quot;Frame&quot;)
 hints.Name = &quot;Hints&quot;
-hints.Position = UDim2.fromOffset(16, 92)
-hints.Size = UDim2.new(1, -32, 0, 0)
+hints.Position = UDim2.fromOffset(20, 204)
+hints.Size = UDim2.new(1, -40, 0, 0)
 hints.BackgroundTransparency = 1
 hints.ClipsDescendants = true
+hints.ZIndex = 3
 hints.Parent = panel
 
 local hintsLayout = Instance.new(&quot;UIListLayout&quot;)
@@ -16253,39 +16502,56 @@ hintsLayout.Padding = UDim.new(0, 4)
 hintsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 hintsLayout.Parent = hints
 
--- toast
+-- toast: pill boven de bel
 local toast = Instance.new(&quot;TextLabel&quot;)
 toast.Name = &quot;Toast&quot;
 toast.AnchorPoint = Vector2.new(0.5, 1)
-toast.Position = UDim2.new(0.5, 0, 0, -8)
-toast.Size = UDim2.fromOffset(520, 26)
+toast.Position = UDim2.new(0.5, 0, 1, -252)
+toast.Size = UDim2.fromOffset(PANEL_WIDTH, 32)
+toast.BackgroundColor3 = UI.frost
 toast.BackgroundTransparency = 1
-toast.Font = UI.font
+toast.Font = UI.fontBold
 toast.TextSize = 15
-toast.TextColor3 = UI.text
+toast.TextColor3 = UI.ink
 toast.TextTransparency = 1
 toast.Text = &quot;&quot;
-toast.Parent = panel
+toast.ZIndex = 5
+toast.Parent = gui
+
+local toastCorner = Instance.new(&quot;UICorner&quot;)
+toastCorner.CornerRadius = UDim.new(0, 9)
+toastCorner.Parent = toast
+
+local toastStroke = Instance.new(&quot;UIStroke&quot;)
+toastStroke.Color = UI.strokeWhite
+toastStroke.Thickness = 1.5
+toastStroke.Transparency = 0.1
+toastStroke.Parent = toast
 
 -- fuzzy badge
 local fuzzyBadge = Instance.new(&quot;TextLabel&quot;)
 fuzzyBadge.Name = &quot;FuzzyBadge&quot;
 fuzzyBadge.AnchorPoint = Vector2.new(0.5, 1)
-fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -168)
-fuzzyBadge.Size = UDim2.fromOffset(280, 26)
-fuzzyBadge.BackgroundColor3 = UI.panelLight
+fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -290)
+fuzzyBadge.Size = UDim2.fromOffset(320, 24)
+fuzzyBadge.BackgroundColor3 = UI.frost
 fuzzyBadge.BackgroundTransparency = 1
 fuzzyBadge.Font = UI.mono
-fuzzyBadge.TextSize = 13
-fuzzyBadge.TextColor3 = UI.accent
+fuzzyBadge.TextSize = 12
+fuzzyBadge.TextColor3 = UI.chargeDot
 fuzzyBadge.Text = &quot;&quot;
+fuzzyBadge.ZIndex = 5
 fuzzyBadge.Parent = gui
 
 local fuzzyCorner = Instance.new(&quot;UICorner&quot;)
-fuzzyCorner.CornerRadius = UDim.new(0, 6)
+fuzzyCorner.CornerRadius = UDim.new(0, 7)
 fuzzyCorner.Parent = fuzzyBadge
 
 -- === staat ================================================================
+-- typing-detectie (gebruikt door de remote-handler én het toetsenbord)
+local lastText = &quot;&quot;
+local suppressFlash = false
+
 local state = {
 	charges = Config.RealityBar.maxCharges,
 	maxCharges = Config.RealityBar.maxCharges,
@@ -16301,21 +16567,27 @@ local state = {
 local function refreshCharges()
 	for i, pip in ipairs(pips) do
 		local filled = i &lt;= state.charges
-		pip.BackgroundColor3 = filled and UI.accent or UI.panelLight
-		pip.BackgroundTransparency = filled and 0 or 0.35
+		pip.BackgroundColor3 = filled and UI.chargeDot or UI.chargeDotEmpty
+		pip.BackgroundTransparency = filled and 0 or 0.6
 	end
-	cooldownLabel.Text = state.cooldown &gt; 0 and string.format(&quot;+1 in %.1fs&quot;, state.cooldown) or &quot;&quot;
-	cooldownLabel.TextColor3 = state.cooldown &gt; 0 and UI.textDim or UI.ok
+
+	if state.cooldown &gt; 0 then
+		cooldownLabel.Text = string.format(&quot;volgende charge over %.1fs   ·   %d/%d&quot;, state.cooldown, state.charges, state.maxCharges)
+		cooldownLabel.TextColor3 = UI.chargeDot
+	else
+		cooldownLabel.Text = string.format(&quot;charges klaar   ·   %d/%d&quot;, state.charges, state.maxCharges)
+		cooldownLabel.TextColor3 = UI.inkSoft
+	end
 end
 
 local function setToast(text, color, holdSeconds)
 	toast.Text = text
-	toast.TextColor3 = color or UI.text
+	toast.TextColor3 = color or UI.ink
+	toast.BackgroundTransparency = 0.15
 	toast.TextTransparency = 0
-	toast.Position = UDim2.new(0.5, 0, 0, -8)
-	TweenService:Create(toast, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
+	TweenService:Create(toast, TweenInfo.new(0.25), { TextTransparency = 0, BackgroundTransparency = 0.15 }):Play()
 	task.delay(holdSeconds or 3, function()
-		TweenService:Create(toast, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
+		TweenService:Create(toast, TweenInfo.new(0.5), { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
 	end)
 end
 
@@ -16325,8 +16597,11 @@ local function clearHints()
 			child:Destroy()
 		end
 	end
-	hints.Size = UDim2.new(1, -32, 0, 0)
-	panel.Size = UDim2.fromOffset(520, 132)
+	hints.Size = UDim2.new(1, -40, 0, 0)
+	panel.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT)
+	shadow.Size = UDim2.fromOffset(PANEL_WIDTH + 8, PANEL_HEIGHT)
+	toast.Position = UDim2.new(0.5, 0, 1, -252)
+	fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -290)
 end
 
 local function choose(index)
@@ -16335,14 +16610,14 @@ local function choose(index)
 		return
 	end
 	if suggestion.locked then
-		setToast(string.format(&quot;«%s» is nog op slot (Word Level %d)&quot;, suggestion.slug, suggestion.level), UI.danger)
+		setToast(string.format(&quot;«%s» is nog op slot (Word Level %d)&quot;, suggestion.slug, suggestion.level), UI.chargeDot)
 		return
 	end
 	input.Text = suggestion.slug
 	state.selected = index
-	local event = castEvent
-	if event then
-		event:FireServer(suggestion.slug)
+	flashKey(&quot;⏎&quot;)
+	if castEvent then
+		castEvent:FireServer(suggestion.slug)
 	end
 end
 
@@ -16353,21 +16628,24 @@ local function renderHints(matches)
 		return
 	end
 
-	for i, match in ipairs(state.suggestions) do
+	-- maximaal 4 rijen: dat past bij de toetsen 1-4 en bij de paneelhoogte
+	for i = 1, math.min(#state.suggestions, 4) do
+		local match = state.suggestions[i]
 		local row = Instance.new(&quot;TextButton&quot;)
 		row.Name = &quot;Hint&quot; .. i
-		row.Size = UDim2.new(1, 0, 0, 34)
-		row.BackgroundColor3 = UI.panelLight
-		row.BackgroundTransparency = 0.25
+		row.Size = UDim2.new(1, 0, 0, 32)
+		row.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		row.BackgroundTransparency = 0.35
 		row.BorderSizePixel = 0
 		row.AutoButtonColor = true
 		row.Font = UI.font
 		row.TextSize = 14
 		row.TextXAlignment = Enum.TextXAlignment.Left
-		row.TextColor3 = match.locked and UI.danger or UI.text
+		row.TextColor3 = match.locked and UI.chargeDot or UI.ink
 		row.Text = string.format(&quot;  [%d]  %s   ·   %s%s&quot;, i, match.slug, match.persona or &quot;&quot;,
-			match.locked and string.format(&quot;   🔒 Lv.%d&quot;, match.level) or &quot;&quot;)
+			match.locked and string.format(&quot;   (slot · Lv.%d)&quot;, match.level) or &quot;&quot;)
 		row.LayoutOrder = i
+		row.ZIndex = 4
 		row.Parent = hints
 
 		local rowCorner = Instance.new(&quot;UICorner&quot;)
@@ -16379,9 +16657,12 @@ local function renderHints(matches)
 		end)
 	end
 
-	local height = math.min(#state.suggestions, 5) * 38
-	hints.Size = UDim2.new(1, -32, 0, height)
-	panel.Size = UDim2.fromOffset(520, 132 + height + 8)
+	local height = math.min(#state.suggestions, 4) * 36
+	hints.Size = UDim2.new(1, -40, 0, height)
+	panel.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT + height + 6)
+	shadow.Size = UDim2.fromOffset(PANEL_WIDTH + 8, PANEL_HEIGHT + height + 6)
+	toast.Position = UDim2.new(0.5, 0, 1, -(PANEL_HEIGHT + height + 28))
+	fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -(PANEL_HEIGHT + height + 66))
 end
 
 -- === remote handlers ======================================================
@@ -16392,14 +16673,17 @@ if resultEvent then
 			state.cooldown = Config.RealityBar.chargeRegen
 			refreshCharges()
 			clearHints()
+			suppressFlash = true
 			input.Text = &quot;&quot;
+			suppressFlash = false
+			lastText = &quot;&quot;
 
 			local word = payload.word or {}
-			setToast(string.format(&quot;«%s»  %s&quot;, word.slug or &quot;?&quot;, word.persona or &quot;&quot;), UI.ok, 2.5)
+			setToast(string.format(&quot;«%s»  %s&quot;, word.slug or &quot;?&quot;, word.persona or &quot;&quot;), UI.ink, 2.5)
 
 			if payload.fuzzy then
 				fuzzyBadge.Text = string.format(&quot;fuzzy match  %.0f%%  →  %s&quot;, (payload.score or 0) * 100, word.slug or &quot;?&quot;)
-				fuzzyBadge.BackgroundTransparency = 0.25
+				fuzzyBadge.BackgroundTransparency = 0.15
 				fuzzyBadge.TextTransparency = 0
 				task.delay(4, function()
 					TweenService:Create(fuzzyBadge, TweenInfo.new(0.6), {
@@ -16410,17 +16694,17 @@ if resultEvent then
 			end
 		elseif payload.status == &quot;suggest&quot; then
 			renderHints(payload.matches)
-			setToast(&quot;Bedoelde je een van deze? (1-6)&quot;, UI.accentWarm, 4)
+			setToast(&quot;Bedoelde je een van deze? (1-4)&quot;, UI.chargeDot, 4)
 		elseif payload.status == &quot;locked&quot; then
-			setToast(payload.message or &quot;Nog op slot.&quot;, UI.danger, 3)
+			setToast(payload.message or &quot;Nog op slot.&quot;, UI.chargeDot, 3)
 		elseif payload.status == &quot;nocharge&quot; then
-			setToast(&quot;Geen charges — wacht op je cooldown.&quot;, UI.danger, 2)
+			setToast(&quot;Geen charges — wacht op je cooldown.&quot;, UI.chargeDot, 2)
 			state.charges = 0
 			refreshCharges()
 		elseif payload.status == &quot;error&quot; then
-			setToast(payload.message or &quot;Er ging iets mis.&quot;, UI.danger, 3)
+			setToast(payload.message or &quot;Er ging iets mis.&quot;, UI.chargeDot, 3)
 		else
-			setToast(payload.message or &quot;Geen match.&quot;, UI.textDim, 2)
+			setToast(payload.message or &quot;Geen match.&quot;, UI.inkSoft, 2)
 		end
 	end)
 end
@@ -16431,10 +16715,10 @@ if stateEvent then
 			state.wordLevel = data.wordLevel or 0
 			state.charges = data.charges or state.charges
 			state.cooldown = data.secondsToCharge or 0
-			levelLabel.Text = string.format(&quot;Word Level %d   ·   xp %d/%d&quot;, state.wordLevel, data.xp or 0, data.xpToNext or 100)
+			levelLabel.Text = string.format(&quot;WORD LEVEL %d   ·   xp %d/%d&quot;, state.wordLevel, data.xp or 0, data.xpToNext or 100)
 			refreshCharges()
 		elseif data.kind == &quot;levelup&quot; then
-			setToast(data.text, UI.ok, 4)
+			setToast(data.text, UI.ink, 4)
 		end
 	end)
 end
@@ -16442,47 +16726,38 @@ end
 if announceEvent then
 	announceEvent.OnClientEvent:Connect(function(data)
 		if data.playerName ~= player.Name then
-			setToast(string.format(&quot;%s gebruikte «%s»&quot;, data.playerName, data.slug), UI.danger, 2.5)
+			setToast(string.format(&quot;%s gebruikte «%s»&quot;, data.playerName, data.slug), UI.chargeDot, 2.5)
 		end
 	end)
 end
 
--- === invoer ===============================================================
-local lastQuery = &quot;&quot;
-local debounceToken = 0
-
+-- === toetsenbord-animatie =================================================
 input:GetPropertyChangedSignal(&quot;Text&quot;):Connect(function()
-	if state.resultLock &gt; os.clock() then
+	if suppressFlash then
 		return
 	end
 	local text = input.Text
-	if text == lastQuery then
-		return
-	end
-	lastQuery = text
-	if #text &lt; Config.RealityBar.hintAfterChars then
-		clearHints()
-		return
-	end
-	debounceToken = debounceToken + 1
-	local myToken = debounceToken
-	task.delay(Config.RealityBar.typingDebounce, function()
-		if myToken ~= debounceToken then
-			return
+	if #text &gt; #lastText then
+		local added = text:sub(#lastText + 1, #text)
+		for char in string.gmatch(added, &quot;%a&quot;) do
+			flashKey(string.upper(char))
 		end
-		if autocomplete then
-			local ok, matches = pcall(function()
-				return autocomplete:InvokeServer(text)
-			end)
-			if ok and matches then
-				renderHints(matches)
-			end
-		end
-	end)
+	elseif #text &lt; #lastText then
+		flashKey(&quot;⌫&quot;)
+	end
+	lastText = text
+end)
+
+input.Focused:Connect(function()
+	TweenService:Create(inputStroke, TweenInfo.new(0.2), { Transparency = 0 }):Play()
+	TweenService:Create(stroke, TweenInfo.new(0.2), { Transparency = 0 }):Play()
 end)
 
 input.FocusLost:Connect(function(enterPressed)
+	TweenService:Create(inputStroke, TweenInfo.new(0.2), { Transparency = 0.15 }):Play()
+	TweenService:Create(stroke, TweenInfo.new(0.2), { Transparency = 0.05 }):Play()
 	if enterPressed then
+		flashKey(&quot;⏎&quot;)
 		local text = input.Text
 		if text ~= &quot;&quot; and castEvent then
 			castEvent:FireServer(text)
@@ -16491,22 +16766,21 @@ input.FocusLost:Connect(function(enterPressed)
 	end
 end)
 
+-- 1-4 kiest een suggestie (alleen zichtbaar na een dubbelzinnige cast)
+local choiceKeys = {
+	[Enum.KeyCode.One] = 1,
+	[Enum.KeyCode.Two] = 2,
+	[Enum.KeyCode.Three] = 3,
+	[Enum.KeyCode.Four] = 4,
+}
+
 UserInputService.InputBegan:Connect(function(inputObject, processed)
 	if processed then
 		return
 	end
-	if inputObject.KeyCode == Enum.KeyCode.One then
-		choose(1)
-	elseif inputObject.KeyCode == Enum.KeyCode.Two then
-		choose(2)
-	elseif inputObject.KeyCode == Enum.KeyCode.Three then
-		choose(3)
-	elseif inputObject.KeyCode == Enum.KeyCode.Four then
-		choose(4)
-	elseif inputObject.KeyCode == Enum.KeyCode.Five then
-		choose(5)
-	elseif inputObject.KeyCode == Enum.KeyCode.Six then
-		choose(6)
+	local index = choiceKeys[inputObject.KeyCode]
+	if index then
+		choose(index)
 	end
 end)
 
@@ -16521,7 +16795,7 @@ RunService.RenderStepped:Connect(function(dt)
 end)
 
 refreshCharges()
-print(&quot;[RealityBar] GUI klaar. Enter = casten, 1-6 = suggestie.&quot;)
+print(&quot;[RealityBar] GUI klaar. Typ zelf een woord — Enter = casten, 1-4 = keuze bij twijfel.&quot;)
 </ProtectedString>
 				</Properties>
 			</Item>

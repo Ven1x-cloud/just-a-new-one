@@ -368,7 +368,13 @@ local function tryFinish()
 	finished = true
 	setProgress(progress.total, "klaar — veel plezier", progress.total)
 
-	local duration = LOADING.fadeDuration or 0.8
+	-- Eerst even blijven staan op 100%, dan rustig wegfaden.
+	local hold = LOADING.holdDuration or 1
+	if hold > 0 then
+		task.wait(hold)
+	end
+
+	local duration = LOADING.fadeDuration or 2.5
 	fadeOutAndDestroy(duration)
 end
 

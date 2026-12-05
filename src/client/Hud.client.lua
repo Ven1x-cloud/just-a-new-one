@@ -12,6 +12,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.shared.Config)
 local Remotes = require(ReplicatedStorage.shared.Remotes)
@@ -213,4 +214,72 @@ RunService.Heartbeat:Connect(function(dt)
 		lastBuffCheck = 0
 		updateBuffs()
 	end
+end)
+
+-- === winkel-knop (rechtsboven) ============================================
+-- Zelfde stijl als de Reality Bar: mat-doorzichtig wit, witte rand, zwarte letters.
+-- De inhoud van de winkel komt in stage 4; de knop doet nu al iets zichtbaars.
+local shopButton = Instance.new("TextButton")
+shopButton.Name = "ShopButton"
+shopButton.AnchorPoint = Vector2.new(1, 0)
+shopButton.Position = UDim2.new(1, -16, 0, 16)
+shopButton.Size = UDim2.fromOffset(136, 46)
+shopButton.BackgroundColor3 = UI.frost
+shopButton.BackgroundTransparency = 0.16
+shopButton.BorderSizePixel = 0
+shopButton.AutoButtonColor = false
+shopButton.Font = UI.fontBold
+shopButton.TextSize = 15
+shopButton.TextColor3 = UI.ink
+shopButton.Text = Config.Shop.label .. "   ▸"
+shopButton.Parent = gui
+
+local shopCorner = Instance.new("UICorner")
+shopCorner.CornerRadius = UDim.new(0, 12)
+shopCorner.Parent = shopButton
+
+local shopStroke = Instance.new("UIStroke")
+shopStroke.Color = UI.strokeWhite
+shopStroke.Thickness = 2
+shopStroke.Transparency = 0.08
+shopStroke.Parent = shopButton
+
+local shopGlass = Instance.new("UIGradient")
+shopGlass.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(224, 230, 240)),
+})
+shopGlass.Rotation = 90
+shopGlass.Parent = shopButton
+
+-- klein donkerrode puntje als "er is nog niets gekocht"-indicator
+local shopDot = Instance.new("Frame")
+shopDot.Name = "Dot"
+shopDot.AnchorPoint = Vector2.new(1, 0)
+shopDot.Position = UDim2.new(1, -10, 0, 10)
+shopDot.Size = UDim2.fromOffset(8, 8)
+shopDot.BackgroundColor3 = UI.chargeDot
+shopDot.BorderSizePixel = 0
+shopDot.Parent = shopButton
+
+local shopDotCorner = Instance.new("UICorner")
+shopDotCorner.CornerRadius = UDim.new(1, 0)
+shopDotCorner.Parent = shopDot
+
+shopButton.MouseEnter:Connect(function()
+	TweenService:Create(shopButton, TweenInfo.new(0.15), { BackgroundTransparency = 0.04 }):Play()
+end)
+
+shopButton.MouseLeave:Connect(function()
+	TweenService:Create(shopButton, TweenInfo.new(0.2), { BackgroundTransparency = 0.16 }):Play()
+end)
+
+shopButton.MouseButton1Click:Connect(function()
+	print("[Shop] knop ingedrukt — inhoud komt in stage 4")
+	shopButton.Text = Config.Shop.hint
+	TweenService:Create(shopButton, TweenInfo.new(0.12), { BackgroundTransparency = 0 }):Play()
+	task.delay(1.4, function()
+		shopButton.Text = Config.Shop.label .. "   ▸"
+		TweenService:Create(shopButton, TweenInfo.new(0.3), { BackgroundTransparency = 0.16 }):Play()
+	end)
 end)

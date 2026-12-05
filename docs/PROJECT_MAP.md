@@ -41,7 +41,13 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | `RealityBarGui` | `ScreenGui` | `src/client/RealityBar.client.lua` | Hoofd-GUI van de Reality Bar |
 | `RealityBarGui.Panel` | `Frame` | idem | Het balkje onderaan |
 | `RealityBarGui.Panel.Charges` | `Frame` | idem | 3 pips + cooldown-tekst |
-| `RealityBarGui.Panel.Charges.Pip1..3` | `Frame` | idem | Eén charge |
+| `RealityBarGui.Panel.Charges.Pip1..3` | `Frame` (rond) | idem | Donkerrode charge-stip |
+| `RealityBarGui.Panel.Charges.Cooldown` | `TextLabel` | idem | Timer onder de stippen: "volgende charge over 12.4s" |
+| `RealityBarGui.Panel.Keyboard` | `Frame` | idem | Mini-toetsenbord (QWERTY), licht op tijdens typen |
+| `RealityBarGui.Panel.Keyboard.Key_<letter>` | `Frame` + `TextLabel` | idem | Eén toets |
+| `RealityBarGui.Panel.Keyboard.Key_⌫` / `Key_⏎` | `Frame` | idem | Backspace / Enter |
+| `HudGui.ShopButton` | `TextButton` | `src/client/Hud.client.lua` | Winkelknop rechtsboven (inhoud = stage 4) |
+| `HudGui.ShopButton.Dot` | `Frame` | idem | Donkerrood indicator-stipje |
 | `RealityBarGui.Panel.Input` | `TextBox` | idem | Hier typ je het woord |
 | `RealityBarGui.Panel.Hints.Hint1..6` | `TextButton` | idem | Keuzemenu bij twijfel (1-6) |
 | `RealityBarGui.Panel.Toast` | `TextLabel` | idem | Resultaat / foutmelding |
@@ -61,6 +67,8 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | `LoadingGui.Thumbnail` | `Frame` + `ImageLabel.Art` | idem | Jouw thumbnail (16:9, `LoadingImageId`) |
 | `LoadingGui.BarBack` / `.Fill` | `Frame` | idem | Voortgangsbalk (1/7 … 7/7) |
 | `LoadingGui.Step` / `.Percent` / `.Tip` | `TextLabel` | idem | Huidige stap, %, wisselende tip |
+| `Config.Loading.holdDuration` | getal (code) | `src/shared/Config.lua` | Seconden op 100% blijven staan vóór het faden |
+| `Config.Loading.fadeDuration` | getal (code) | idem | Fade-duur (2,5 s) |
 
 ### Wereld (server)
 
