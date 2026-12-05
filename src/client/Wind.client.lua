@@ -100,14 +100,18 @@ local function update(dt)
 		end
 		if not part.Parent then
 			entries[part] = nil
-		elseif (part.Position - focus).MagnitudeSquared <= radiusSq then
-			local angle = math.sin(clock * DECOR.swaySpeed + entry.phase)
-				* DECOR.swayAmplitude
-				* entry.amount
-			local axis = Vector3.new(math.cos(entry.phase), 0, math.sin(entry.phase))
-			local rotation = CFrame.fromAxisAngle(axis, angle)
-			part.CFrame = CFrame.new(entry.pivot) * rotation * (entry.rest - entry.pivot)
-			budget = budget - 1
+		else
+			-- Vector3 heeft géén MagnitudeSquared (dat is Unity): zelf kwadrateren.
+			local gap = part.Position - focus
+			if gap.X * gap.X + gap.Y * gap.Y + gap.Z * gap.Z <= radiusSq then
+				local angle = math.sin(clock * DECOR.swaySpeed + entry.phase)
+					* DECOR.swayAmplitude
+					* entry.amount
+				local axis = Vector3.new(math.cos(entry.phase), 0, math.sin(entry.phase))
+				local rotation = CFrame.fromAxisAngle(axis, angle)
+				part.CFrame = CFrame.new(entry.pivot) * rotation * (entry.rest - entry.pivot)
+				budget = budget - 1
+			end
 		end
 	end
 end

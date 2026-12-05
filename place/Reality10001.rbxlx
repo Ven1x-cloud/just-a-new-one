@@ -180,7 +180,7 @@ Config.World = {
 Config.Loading = {
 	-- Zet hier je Roblox-asset-ID neer zodra je de thumbnail hebt geüpload,
 	-- bijvoorbeeld &quot;rbxassetid://1234567890&quot;. Leeg = geanimeerde sterrenachtergrond.
-	imageId = &quot;&quot;,
+	imageId = &quot;rbxassetid://127306154718958&quot;,
 	title = &quot;REALITY 10001&quot;,
 	subtitle = &quot;typ de wereld bij elkaar&quot;,
 	minDuration = 3.5, -- seconden; nooit korter, ook al is de server sneller
@@ -15814,6 +15814,64 @@ if progressEvent then
 	end)
 end
 
+-- Fade alleen eigenschappen die dit object écht heeft.
+-- (Een Frame heeft geen ImageTransparency; TweenService gooit daar een fout op
+--  en dan bleef het laadscherm staan. Dat is nu onmogelijk.)
+local function fade(element, duration, props)
+	local filtered = {}
+	for key, value in pairs(props) do
+		local ok = pcall(function()
+			return element[key]
+		end)
+		if ok then
+			filtered[key] = value
+		end
+	end
+	if next(filtered) == nil then
+		return
+	end
+	local ok, tween = pcall(function()
+		return TweenService:Create(element, TweenInfo.new(duration), filtered)
+	end)
+	if ok and tween then
+		tween:Play()
+	end
+end
+
+local destroyed = false
+
+local function destroyNow()
+	if destroyed then
+		return
+	end
+	destroyed = true
+	if gui and gui.Parent then
+		gui:Destroy()
+	end
+	print(&quot;[Loading] klaar, scherm weg&quot;)
+end
+
+local function fadeOutAndDestroy(duration)
+	for _, element in ipairs(gui:GetDescendants()) do
+		if element:IsA(&quot;TextLabel&quot;) or element:IsA(&quot;TextButton&quot;) or element:IsA(&quot;TextBox&quot;) then
+			fade(element, duration, { TextTransparency = 1, BackgroundTransparency = 1 })
+		elseif element:IsA(&quot;ImageLabel&quot;) or element:IsA(&quot;ImageButton&quot;) then
+			fade(element, duration, { ImageTransparency = 1, BackgroundTransparency = 1 })
+		elseif element:IsA(&quot;Frame&quot;) then
+			fade(element, duration, { BackgroundTransparency = 1 })
+		elseif element:IsA(&quot;UIStroke&quot;) then
+			fade(element, duration, { Transparency = 1 })
+		end
+	end
+	fade(gui, duration, { Enabled = false })
+
+	-- Destroy hoe dan ook, ook als een tween blijft hangen.
+	task.spawn(function()
+		task.wait(duration + 0.2)
+		destroyNow()
+	end)
+end
+
 local function tryFinish()
 	if finished then
 		return
@@ -15838,18 +15896,15 @@ local function tryFinish()
 
 	finished = true
 	setProgress(progress.total, &quot;klaar — veel plezier&quot;, progress.total)
-	-- ScreenGui heeft geen Transparency: we faden de lagen zelf
-	for _, element in ipairs({ background, title, subtitle, imageFrame, barBack, barFill, stepLabel, percentLabel, tip }) do
-		TweenService:Create(element, TweenInfo.new(LOADING.fadeDuration or 0.8), {
-			BackgroundTransparency = 1,
-			TextTransparency = 1,
-			ImageTransparency = 1,
-		}):Play()
-	end
-	task.wait(LOADING.fadeDuration or 0.8)
-	gui:Destroy()
-	print(&quot;[Loading] klaar, scherm weg&quot;)
+
+	local duration = LOADING.fadeDuration or 0.8
+	fadeOutAndDestroy(duration)
 end
+
+-- Noodrem: het laadscherm mag nooit blijven staan, wat er ook misgaat.
+task.delay((LOADING.minDuration or 3) + 25, function()
+	destroyNow()
+end)
 
 task.spawn(function()
 	-- wacht op de server (max 15s), dan alsnog doorgaan
@@ -16575,14 +16630,18 @@ local function update(dt)
 		end
 		if not part.Parent then
 			entries[part] = nil
-		elseif (part.Position - focus).MagnitudeSquared &lt;= radiusSq then
-			local angle = math.sin(clock * DECOR.swaySpeed + entry.phase)
-				* DECOR.swayAmplitude
-				* entry.amount
-			local axis = Vector3.new(math.cos(entry.phase), 0, math.sin(entry.phase))
-			local rotation = CFrame.fromAxisAngle(axis, angle)
-			part.CFrame = CFrame.new(entry.pivot) * rotation * (entry.rest - entry.pivot)
-			budget = budget - 1
+		else
+			-- Vector3 heeft géén MagnitudeSquared (dat is Unity): zelf kwadrateren.
+			local gap = part.Position - focus
+			if gap.X * gap.X + gap.Y * gap.Y + gap.Z * gap.Z &lt;= radiusSq then
+				local angle = math.sin(clock * DECOR.swaySpeed + entry.phase)
+					* DECOR.swayAmplitude
+					* entry.amount
+				local axis = Vector3.new(math.cos(entry.phase), 0, math.sin(entry.phase))
+				local rotation = CFrame.fromAxisAngle(axis, angle)
+				part.CFrame = CFrame.new(entry.pivot) * rotation * (entry.rest - entry.pivot)
+				budget = budget - 1
+			end
 		end
 	end
 end

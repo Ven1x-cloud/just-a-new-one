@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "generated": "tools/gen_manifest.py",
   "fileCount": 33,
-  "totalLines": 16378,
+  "totalLines": 16437,
   "files": [
     {
       "path": "src/client/Boot.client.lua",
@@ -25,9 +25,9 @@
     },
     {
       "path": "src/client/LoadingScreen.client.lua",
-      "bytes": 10298,
-      "lines": 336,
-      "sha1": "fe5e674501b2"
+      "bytes": 11668,
+      "lines": 391,
+      "sha1": "891f34fc4026"
     },
     {
       "path": "src/client/Parkour.client.lua",
@@ -43,9 +43,9 @@
     },
     {
       "path": "src/client/Wind.client.lua",
-      "bytes": 3104,
-      "lines": 117,
-      "sha1": "6fd9201bc35f"
+      "bytes": 3242,
+      "lines": 121,
+      "sha1": "8dc32711ac78"
     },
     {
       "path": "src/server/Main.server.lua",
@@ -169,9 +169,9 @@
     },
     {
       "path": "src/shared/Config.lua",
-      "bytes": 5634,
+      "bytes": 5662,
       "lines": 147,
-      "sha1": "1caa09e90b7a"
+      "sha1": "f3d1ed4afbc8"
     },
     {
       "path": "src/shared/Fuzzy.lua",

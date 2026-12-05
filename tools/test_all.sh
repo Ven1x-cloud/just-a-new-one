@@ -19,6 +19,8 @@ run "woorden-matcher (typo's, synoniemen, level-gating)" tools/test_fuzzy.py
 run "alle 10.001 woorden exact" tools/test_corpus.py
 run "plugin: pad-classificatie + manifest" tools/test_plugin.py
 run "plugin: echte start met nagebootste Studio" tools/test_plugin_runtime.py
+run "Roblox-API: geen onbestaande eigenschappen" tools/test_api.py
+run "laadscherm: fadet en ruimt zichzelf op" tools/test_loading.py
 run "place: scriptstructuur" tools/test_place.py
 
 if [ "$status" -eq 0 ]; then

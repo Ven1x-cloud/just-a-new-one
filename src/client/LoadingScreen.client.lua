@@ -285,6 +285,64 @@ if progressEvent then
 	end)
 end
 
+-- Fade alleen eigenschappen die dit object écht heeft.
+-- (Een Frame heeft geen ImageTransparency; TweenService gooit daar een fout op
+--  en dan bleef het laadscherm staan. Dat is nu onmogelijk.)
+local function fade(element, duration, props)
+	local filtered = {}
+	for key, value in pairs(props) do
+		local ok = pcall(function()
+			return element[key]
+		end)
+		if ok then
+			filtered[key] = value
+		end
+	end
+	if next(filtered) == nil then
+		return
+	end
+	local ok, tween = pcall(function()
+		return TweenService:Create(element, TweenInfo.new(duration), filtered)
+	end)
+	if ok and tween then
+		tween:Play()
+	end
+end
+
+local destroyed = false
+
+local function destroyNow()
+	if destroyed then
+		return
+	end
+	destroyed = true
+	if gui and gui.Parent then
+		gui:Destroy()
+	end
+	print("[Loading] klaar, scherm weg")
+end
+
+local function fadeOutAndDestroy(duration)
+	for _, element in ipairs(gui:GetDescendants()) do
+		if element:IsA("TextLabel") or element:IsA("TextButton") or element:IsA("TextBox") then
+			fade(element, duration, { TextTransparency = 1, BackgroundTransparency = 1 })
+		elseif element:IsA("ImageLabel") or element:IsA("ImageButton") then
+			fade(element, duration, { ImageTransparency = 1, BackgroundTransparency = 1 })
+		elseif element:IsA("Frame") then
+			fade(element, duration, { BackgroundTransparency = 1 })
+		elseif element:IsA("UIStroke") then
+			fade(element, duration, { Transparency = 1 })
+		end
+	end
+	fade(gui, duration, { Enabled = false })
+
+	-- Destroy hoe dan ook, ook als een tween blijft hangen.
+	task.spawn(function()
+		task.wait(duration + 0.2)
+		destroyNow()
+	end)
+end
+
 local function tryFinish()
 	if finished then
 		return
@@ -309,18 +367,15 @@ local function tryFinish()
 
 	finished = true
 	setProgress(progress.total, "klaar — veel plezier", progress.total)
-	-- ScreenGui heeft geen Transparency: we faden de lagen zelf
-	for _, element in ipairs({ background, title, subtitle, imageFrame, barBack, barFill, stepLabel, percentLabel, tip }) do
-		TweenService:Create(element, TweenInfo.new(LOADING.fadeDuration or 0.8), {
-			BackgroundTransparency = 1,
-			TextTransparency = 1,
-			ImageTransparency = 1,
-		}):Play()
-	end
-	task.wait(LOADING.fadeDuration or 0.8)
-	gui:Destroy()
-	print("[Loading] klaar, scherm weg")
+
+	local duration = LOADING.fadeDuration or 0.8
+	fadeOutAndDestroy(duration)
 end
+
+-- Noodrem: het laadscherm mag nooit blijven staan, wat er ook misgaat.
+task.delay((LOADING.minDuration or 3) + 25, function()
+	destroyNow()
+end)
 
 task.spawn(function()
 	-- wacht op de server (max 15s), dan alsnog doorgaan

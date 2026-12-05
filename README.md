@@ -29,6 +29,7 @@ Stage 2/3: het systeem werkt, de content is compleet, de art is nog placeholder.
 | Parkour (`Shift`, `C`, slide, roll, vault, wallrun) | ✅ |
 | `"iq"` / `"hack"` overlay | ✅ |
 | Laadscherm met echte laadstappen (1/7 … 7/7) | ✅ |
+| Thumbnail-ID ingesteld (`Config.Loading.imageId`) | ✅ |
 | 3D-gras dat waait, unieke bomen, stuivend zand | ✅ |
 | Combat-hitreg, shop, 3D-assets | ⏳ stage 3 |
 
@@ -52,6 +53,11 @@ Config.Loading.imageId = "rbxassetid://1234567890",
 ```
 
 Zonder ID toont het scherm een geanimeerde sterrenhemel, dus het werkt altijd.
+
+**De ID staat er nu al in** (`Config.Loading.imageId = "rbxassetid://127306154718958"`).
+Zie je een leeg vlak, dan heb je waarschijnlijk de **Decal**-ID en niet de
+**Image**-ID: open de afbeelding in Asset Manager, klik op de drie puntjes →
+"Copy Asset ID", of gebruik de ID uit de URL van de afbeelding zelf.
 
 ## Snel starten
 

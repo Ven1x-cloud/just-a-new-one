@@ -45,7 +45,7 @@ Config.World = {
 Config.Loading = {
 	-- Zet hier je Roblox-asset-ID neer zodra je de thumbnail hebt geüpload,
 	-- bijvoorbeeld "rbxassetid://1234567890". Leeg = geanimeerde sterrenachtergrond.
-	imageId = "",
+	imageId = "rbxassetid://127306154718958",
 	title = "REALITY 10001",
 	subtitle = "typ de wereld bij elkaar",
 	minDuration = 3.5, -- seconden; nooit korter, ook al is de server sneller
