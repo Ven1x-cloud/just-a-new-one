@@ -1,22 +1,28 @@
 --[[
-	Parkour.client.lua  —  Shift, C, slides, rolls, vaults en wallruns
+	Parkour.client.lua  —  Bewegen, dash en vliegen
 
-	Combo's uit het design:
+	Toetsen:
 	  Shift               sprint (1.6x)
-	  C (ingedrukt)       prone: laag hitbox, kruipen door gaten, valt niet van randen
-	  Shift + C           slide (1.25x + lage hitbox)
-	  Q (of 2x W)         dash — werkt ook in de lucht en met "fly"
-	  dash + Space        vault: landing op snelheid, daarna slide
-	  dash + A/D + Space  wallrun, verlengbaar met "grip"/"robotarms"
+	  C (ingedrukt)       prone: laag, kruipen door gaten
+	  Shift + C           slide
+	  Q (of 2x W)         dash: 20 studs vooruit, verdeeld over 3 seconden,
+	                      met trail + FOV-kick als "animatie"
+	  dash + Space        vault
+	  dash + A/D + Space  wallrun (verlengbaar met "grip"/"robotarms")
 
-	De client zet alleen Attributes + Humanoid-statistieken; de server blijft
-	de baas over schade en effecten.
+	Fly is gefixt: vroeger duwde de client je elke frame naar voren (12 studs/s
+	blijvende versnelling → je schoot automatisch weg). Nu geldt:
+	  • geen toets = blijven hangen
+	  • W/A/S/D = vliegen in die richting, max `Config.Movement.flySpeed`
+	  • Space = stijgen, LeftControl = dalen
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.shared.Config)
 local M = Config.Movement
@@ -30,7 +36,9 @@ local lastWTap = 0
 local wallrunUntil = 0
 local slideUntil = 0
 local wasDashing = false
-local dashUntil = 0
+local dashStart = -math.huge
+local dashUntil = -math.huge
+local dashCooldownUntil = 0
 
 local function humanoid()
 	local character = player.Character
@@ -63,10 +71,47 @@ local function setMode(newMode)
 	end
 end
 
---- Dash: een korte burst vooruit. Werkt op de grond, in de lucht en met "fly".
+--- Trail tussen twee attachments op de HumanoidRootPart (de dash-"animatie").
+local function buildTrail(hrp)
+	local existing = hrp:FindFirstChild("DashTrail")
+	if existing then
+		return existing
+	end
+
+	local front = Instance.new("Attachment")
+	front.Name = "DashFront"
+	front.Position = Vector3.new(0, 0.7, 0.4)
+	front.Parent = hrp
+
+	local back = Instance.new("Attachment")
+	back.Name = "DashBack"
+	back.Position = Vector3.new(0, -0.7, -0.4)
+	back.Parent = hrp
+
+	local trail = Instance.new("Trail")
+	trail.Name = "DashTrail"
+	trail.Attachment0 = front
+	trail.Attachment1 = back
+	trail.Lifetime = 0.32
+	trail.MinLength = 0.1
+	trail.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 200, 255))
+	trail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	trail.Enabled = false
+	trail.Parent = hrp
+	return trail
+end
+
+--- Dash: 20 studs vooruit, gelijkmatig over 3 seconden (Config.Movement).
 local function dash()
 	local now = os.clock()
-	if now < dashUntil then
+	if now < dashCooldownUntil then
 		return
 	end
 
@@ -76,38 +121,42 @@ local function dash()
 		return
 	end
 
-	dashUntil = now + (M.dashCooldown or 1.1)
-
-	local flying = player:GetAttribute("Flying") == true or hum:GetState() == Enum.HumanoidStateType.Freefall
-	local boost = M.walkSpeed * (M.dashSpeed or M.rollBoost) * (flying and (M.dashAirBoost or 1) or 1)
-	local look = hrp.CFrame.LookVector
-	local up = flying and look.Y * boost or math.max(hrp.AssemblyLinearVelocity.Y, 0)
-	hrp.AssemblyLinearVelocity = Vector3.new(look.X * boost, up, look.Z * boost)
-
-	if not flying then
-		hum.HipHeight = 0.9
-	end
-
+	dashCooldownUntil = now + (M.dashCooldown or 1.1)
+	dashStart = now
+	dashUntil = now + (M.dashGlideTime or 3)
 	wasDashing = true
 	player:SetAttribute("Dashing", true)
-	task.delay(M.dashDuration or 0.4, function()
+
+	-- animatie 1: trail
+	local trail = buildTrail(hrp)
+	if trail then
+		trail.Enabled = true
+	end
+
+	-- animatie 2: korte FOV-kick
+	local camera = Workspace.CurrentCamera
+	if camera then
+		local baseFov = camera.FieldOfView
+		TweenService:Create(camera, TweenInfo.new(0.16, Enum.EasingStyle.Quad), {
+			FieldOfView = baseFov + 6,
+		}):Play()
+		task.delay(0.2, function()
+			TweenService:Create(camera, TweenInfo.new(0.7, Enum.EasingStyle.Quad), {
+				FieldOfView = baseFov,
+			}):Play()
+		end)
+	end
+
+	task.delay(M.dashGlideTime or 3, function()
 		wasDashing = false
 		player:SetAttribute("Dashing", false)
+		if trail then
+			trail.Enabled = false
+		end
 		if mode == "normal" then
 			setMode("normal")
 		end
 	end)
-end
-
-local function airSpeed()
-	local character = player.Character
-	local hrp = character and character:FindFirstChild("HumanoidRootPart")
-	if not hrp then
-		return
-	end
-	local multiplier = player:GetAttribute("AirSpeedMultiplier") or 1
-	local mult = player:GetAttribute("IqFlightMultiplier") or 1
-	hrp.AssemblyLinearVelocity = hrp.AssemblyLinearVelocity + hrp.CFrame.LookVector * (12 * multiplier * mult)
 end
 
 UserInputService.InputBegan:Connect(function(inputObject, processed)
@@ -175,19 +224,59 @@ RunService.Heartbeat:Connect(function(dt)
 		setMode("normal")
 	end
 
-	-- "fly": lucht-snelheid + oneindig springen
 	local hum, character = humanoid()
-	if hum and character then
-		local hrp = character:FindFirstChild("HumanoidRootPart")
-		if hrp and hum:GetState() == Enum.HumanoidStateType.Freefall then
-			if player:GetAttribute("Flying") then
-				airSpeed()
-			end
+	if not (hum and character) then
+		return
+	end
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		return
+	end
+
+	-- dash-glide: 20 studs in 3 s, snel beginnend en vloeiend afremmend
+	local now = os.clock()
+	if now < dashUntil then
+		local total = M.dashGlideTime or 3
+		local progress = math.clamp((now - dashStart) / total, 0, 1)
+		local peakSpeed = 2 * (M.dashDistance or 20) / total
+		local desired = peakSpeed * (1 - progress)
+
+		local current = hrp.AssemblyLinearVelocity
+		local look = hrp.CFrame.LookVector
+		local target = Vector3.new(look.X * desired, 0, look.Z * desired)
+		local horizontal = Vector3.new(current.X, 0, current.Z)
+		local blended = horizontal:Lerp(target, math.clamp(dt * 9, 0, 1))
+		hrp.AssemblyLinearVelocity = Vector3.new(blended.X, current.Y, blended.Z)
+	elseif wasDashing and dashUntil > -math.huge then
+		wasDashing = false
+	end
+
+	-- "fly": gecontroleerd vliegen, niet automatisch vooruit schieten
+	if player:GetAttribute("Flying") then
+		local speed = (M.flySpeed or 38) * (player:GetAttribute("AirSpeedMultiplier") or 1) * 0.6
+		local direction = hum.MoveDirection
+		local current = hrp.AssemblyLinearVelocity
+		local target
+
+		if direction.Magnitude > 0.05 then
+			target = direction * speed
+		else
+			target = Vector3.new(0, math.min(current.Y, 0), 0)
 		end
-		if player:GetAttribute("InfiniteJump") and hum:GetState() ~= Enum.HumanoidStateType.Jumping then
-			if UserInputService:IsKeyDown(Enum.KeyCode.Space) and hum:GetState() == Enum.HumanoidStateType.Freefall then
-				hum:ChangeState(Enum.HumanoidStateType.Jumping)
-			end
+
+		if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+			target = Vector3.new(target.X, speed * 0.7, target.Z)
+		elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+			target = Vector3.new(target.X, -speed * 0.7, target.Z)
+		end
+
+		hrp.AssemblyLinearVelocity = current:Lerp(target, math.clamp(dt * (M.flyAccel or 8), 0, 1))
+	end
+
+	-- "fly": oneindig springen
+	if player:GetAttribute("InfiniteJump") and hum:GetState() ~= Enum.HumanoidStateType.Jumping then
+		if UserInputService:IsKeyDown(Enum.KeyCode.Space) and hum:GetState() == Enum.HumanoidStateType.Freefall then
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
 		end
 	end
 end)

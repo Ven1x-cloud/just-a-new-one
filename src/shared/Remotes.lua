@@ -104,6 +104,7 @@ function Remotes.initServer()
 		"World/ChunkInfo",
 		"Effects/Announce",
 		"Boot/Progress",
+		"Debug/SpawnNpc",
 	}
 	for _, name in ipairs(events) do
 		Remotes.serverEvent(name)

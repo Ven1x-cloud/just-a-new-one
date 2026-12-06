@@ -14,6 +14,7 @@
 
 	  Interface-namen (blijven gelijk, zie docs/PROJECT_MAP.md):
 	    RealityBarGui.Panel.Input, .Charges.Pip1..3, .Hints, .Toast
+	Het paneel staat boven-midden (top-center), niet meer onderaan.
 ]]
 
 local Players = game:GetService("Players")
@@ -52,8 +53,8 @@ gui.Parent = playerGui
 -- zachte schaduw onder de bel
 local shadow = Instance.new("Frame")
 shadow.Name = "PanelShadow"
-shadow.AnchorPoint = Vector2.new(0.5, 1)
-shadow.Position = UDim2.new(0.5, 2, 1, -20)
+shadow.AnchorPoint = Vector2.new(0.5, 0)
+shadow.Position = UDim2.new(0.5, 2, 0, 20)
 shadow.Size = UDim2.fromOffset(PANEL_WIDTH + 8, PANEL_HEIGHT)
 shadow.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 shadow.BackgroundTransparency = 0.62
@@ -68,8 +69,8 @@ shadowCorner.Parent = shadow
 -- de mat-doorzichtige bel
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
-panel.AnchorPoint = Vector2.new(0.5, 1)
-panel.Position = UDim2.new(0.5, 0, 1, -24)
+panel.AnchorPoint = Vector2.new(0.5, 0)
+panel.Position = UDim2.new(0.5, 0, 0, 16)
 panel.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT)
 panel.BackgroundColor3 = UI.frost
 panel.BackgroundTransparency = UI.frostTransparency
@@ -225,8 +226,8 @@ hintsLayout.Parent = hints
 -- toast: pill boven de bel
 local toast = Instance.new("TextLabel")
 toast.Name = "Toast"
-toast.AnchorPoint = Vector2.new(0.5, 1)
-toast.Position = UDim2.new(0.5, 0, 1, -178)
+toast.AnchorPoint = Vector2.new(0.5, 0)
+toast.Position = UDim2.new(0.5, 0, 1, 8)
 toast.Size = UDim2.fromOffset(PANEL_WIDTH, 32)
 toast.BackgroundColor3 = UI.frost
 toast.BackgroundTransparency = 1
@@ -236,7 +237,7 @@ toast.TextColor3 = UI.ink
 toast.TextTransparency = 1
 toast.Text = ""
 toast.ZIndex = 5
-toast.Parent = gui
+toast.Parent = panel
 
 local toastCorner = Instance.new("UICorner")
 toastCorner.CornerRadius = UDim.new(0, 9)
@@ -251,8 +252,8 @@ toastStroke.Parent = toast
 -- fuzzy badge
 local fuzzyBadge = Instance.new("TextLabel")
 fuzzyBadge.Name = "FuzzyBadge"
-fuzzyBadge.AnchorPoint = Vector2.new(0.5, 1)
-fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -216)
+fuzzyBadge.AnchorPoint = Vector2.new(0.5, 0)
+fuzzyBadge.Position = UDim2.new(0.5, 0, 1, 46)
 fuzzyBadge.Size = UDim2.fromOffset(320, 24)
 fuzzyBadge.BackgroundColor3 = UI.frost
 fuzzyBadge.BackgroundTransparency = 1
@@ -261,7 +262,7 @@ fuzzyBadge.TextSize = 12
 fuzzyBadge.TextColor3 = UI.chargeDot
 fuzzyBadge.Text = ""
 fuzzyBadge.ZIndex = 5
-fuzzyBadge.Parent = gui
+fuzzyBadge.Parent = panel
 
 local fuzzyCorner = Instance.new("UICorner")
 fuzzyCorner.CornerRadius = UDim.new(0, 7)
@@ -376,8 +377,6 @@ local function renderHints(matches)
 	hints.Size = UDim2.new(1, -40, 0, height)
 	panel.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT + height + 6)
 	shadow.Size = UDim2.fromOffset(PANEL_WIDTH + 8, PANEL_HEIGHT + height + 6)
-	toast.Position = UDim2.new(0.5, 0, 1, -(PANEL_HEIGHT + height + 28))
-	fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -(PANEL_HEIGHT + height + 66))
 end
 
 -- === remote handlers ======================================================

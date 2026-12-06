@@ -26,6 +26,7 @@ local SafeZone = require(script.Parent.World.SafeZone)
 local PlayerState = require(script.Parent.Systems.PlayerState)
 local Effects = require(script.Parent.Systems.Effects)
 local RealityBar = require(script.Parent.Systems.RealityBar)
+local Npc = require(script.Parent.Systems.Npc)
 
 -- Voortgang naar het laadscherm. De client toont exact deze stappen.
 local BOOT_TOTAL = 7
@@ -99,6 +100,15 @@ end
 local streamer = stage(4, "4/7 chunk-streamer", function()
 	return ChunkStreamer.new(chunkFolder)
 end)
+
+-- Spawn op de echte terreinhoogte zetten (anders sta je in een heuvel of val je)
+if streamer and streamer.generator and spawnLocation then
+	local generator = streamer.generator
+	local spawnBiome = generator:biomeAt(0, 0)
+	local spawnY = generator:heightAt(0, 0, spawnBiome) + 4
+	spawnLocation.Position = Vector3.new(0, spawnY, 0)
+	print(string.format("[Boot] spawn op hoogte %.1f (biome %d)", spawnY, spawnBiome))
+end
 
 -- === 5. eerste chunks + sfeer =============================================
 local function applyLighting()
@@ -205,6 +215,7 @@ PlayerState.startClock()
 -- === 6. effects + reality bar =============================================
 stage(6, "6/7 effect-handlers", function()
 	Effects.init()
+	Npc.init()
 end)
 stage(7, "7/7 Reality Bar + woorden-database", function()
 	RealityBar.init()

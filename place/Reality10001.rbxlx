@@ -15,11 +15,11 @@
 		<Properties>
 			<string name="Name">ReplicatedStorage</string>
 		</Properties>
-		<Item class="Folder" referent="RBX00000024">
+		<Item class="Folder" referent="RBX00000025">
 			<Properties>
 				<string name="Name">shared</string>
 			</Properties>
-			<Item class="ModuleScript" referent="RBX00000025">
+			<Item class="ModuleScript" referent="RBX00000026">
 				<Properties>
 					<string name="Name">Build</string>
 					<ProtectedString name="Source">--[[
@@ -130,7 +130,7 @@ return Build
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000026">
+			<Item class="ModuleScript" referent="RBX00000027">
 				<Properties>
 					<string name="Name">Config</string>
 					<ProtectedString name="Source">--[[
@@ -175,6 +175,25 @@ Config.World = {
 	worldLimit = 10000000000000000, -- 10 quadriljoen studs (Virtual Sector Coordinates)
 	edgeStitch = 64, -- studs overlap voor naadloze chunk-randen
 	spawnSafezoneRadius = 50, -- studs, onverwoestbaar, 0 schade
+
+	-- Terrein: &quot;smooth&quot; = echte Roblox Terrain (glooiende voxels),
+	-- &quot;parts&quot; = de oude blokken (fallback / vergelijken).
+	terrainMode = &quot;smooth&quot;,
+	terrainVoxel = 16, -- kolombreedte in studs (kleiner = fijner maar trager)
+	seaLevel = 2, -- studs: hieronder vult Terrain water in de oceaan-biome
+}
+
+-- Tijdens ontwikkelen: levels uit, testknoppen aan.
+Config.Testing = {
+	unlockAllWords = true, -- ieder woord werkt, ongeacht Word Level
+	spawnNpcButton = true, -- knop &quot;NPC&quot; in de HUD
+	maxNpcs = 3,
+	npcHealth = 120,
+	npcDamage = 8,
+	npcAttackRange = 9,
+	npcAttackCooldown = 1.2,
+	npcLifetime = 240, -- seconden; daarna ruimt de server hem op
+	npcWords = 3, -- aantal random woorden dat een NPC kent
 }
 
 -- === Laadscherm =============================================================
@@ -258,9 +277,13 @@ Config.Movement = {
 	jumpBonus = 2, -- &quot;fly&quot;
 	dashJumpMultiplier = 6, -- &quot;fly&quot; jump-dash
 	dashCooldown = 1.1, -- seconden tussen twee dashes (Q of dubbel-W)
-	dashSpeed = 1.45, -- snelheidsfactor van een dash
+	dashSpeed = 1.45, -- (oud) snelheidsfactor, nu vervangen door afstand/tijd
 	dashAirBoost = 1.8, -- extra boost in de lucht / met &quot;fly&quot;
-	dashDuration = 0.4, -- hoe lang de dash-boost voelt
+	dashDuration = 0.4, -- (oud) korte burst
+	dashDistance = 20, -- studs die een dash je vooruit brengt
+	dashGlideTime = 3, -- seconden waarin die 20 studs verdeeld worden (glooiend)
+	flySpeed = 38, -- topsnelheid met &quot;fly&quot; (was: oneindig versnellen)
+	flyAccel = 8, -- hoe snel je die snelheid haalt
 	wallRunGripBonus = 1.35, -- &quot;grip&quot; / &quot;robotarms&quot;
 }
 
@@ -304,7 +327,7 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000027">
+			<Item class="ModuleScript" referent="RBX00000028">
 				<Properties>
 					<string name="Name">Fuzzy</string>
 					<ProtectedString name="Source">--[[
@@ -798,7 +821,7 @@ return Fuzzy
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000028">
+			<Item class="ModuleScript" referent="RBX00000029">
 				<Properties>
 					<string name="Name">Remotes</string>
 					<ProtectedString name="Source">--[[
@@ -907,6 +930,7 @@ function Remotes.initServer()
 		&quot;World/ChunkInfo&quot;,
 		&quot;Effects/Announce&quot;,
 		&quot;Boot/Progress&quot;,
+		&quot;Debug/SpawnNpc&quot;,
 	}
 	for _, name in ipairs(events) do
 		Remotes.serverEvent(name)
@@ -919,7 +943,7 @@ return Remotes
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000029">
+			<Item class="ModuleScript" referent="RBX0000002A">
 				<Properties>
 					<string name="Name">Synonyms</string>
 					<ProtectedString name="Source">--[[
@@ -1115,7 +1139,7 @@ return Synonyms
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000002A">
+			<Item class="ModuleScript" referent="RBX0000002B">
 				<Properties>
 					<string name="Name">WordDatabase</string>
 					<ProtectedString name="Source">--!nolint
@@ -11341,7 +11365,7 @@ return WordDatabase
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000002B">
+			<Item class="ModuleScript" referent="RBX0000002C">
 				<Properties>
 					<string name="Name">WordResolver</string>
 					<ProtectedString name="Source">--[[
@@ -11377,6 +11401,12 @@ end
 local WordDatabase = import(&quot;WordDatabase&quot;)
 local Fuzzy = import(&quot;Fuzzy&quot;)
 local Synonyms = import(&quot;Synonyms&quot;)
+
+-- Optioneel: Config bepaalt of level-gating tijdelijk uit staat (test-modus).
+local Config
+pcall(function()
+	Config = import(&quot;Config&quot;)
+end)
 
 local WordResolver = {}
 WordResolver.__index = WordResolver
@@ -11497,10 +11527,15 @@ function WordResolver:resolve(input, ctx)
 	for _, hit in ipairs(results) do
 		local entry = self:get(hit.id)
 		if entry then
+			local locked = entry.level &gt; level
+			-- Tijdens het testen (Config.Testing.unlockAllWords) is alles vrij.
+			if Config and Config.Testing and Config.Testing.unlockAllWords then
+				locked = false
+			end
 			matches[#matches + 1] = {
 				word = entry,
 				score = hit.score,
-				locked = entry.level &gt; level,
+				locked = locked,
 			}
 		end
 	end
@@ -11508,8 +11543,10 @@ function WordResolver:resolve(input, ctx)
 	local top = matches[1]
 	local autoAccept = (top.score &gt;= Fuzzy.DEFAULTS.autoAccept) or (#matches == 1)
 
+	local testingUnlocked = Config and Config.Testing and Config.Testing.unlockAllWords
+
 	if autoAccept then
-		if top.word.level &gt; level then
+		if top.word.level &gt; level and not testingUnlocked then
 			return {
 				status = &quot;locked&quot;,
 				input = raw,
@@ -11589,6 +11626,7 @@ local SafeZone = require(script.Parent.World.SafeZone)
 local PlayerState = require(script.Parent.Systems.PlayerState)
 local Effects = require(script.Parent.Systems.Effects)
 local RealityBar = require(script.Parent.Systems.RealityBar)
+local Npc = require(script.Parent.Systems.Npc)
 
 -- Voortgang naar het laadscherm. De client toont exact deze stappen.
 local BOOT_TOTAL = 7
@@ -11662,6 +11700,15 @@ end
 local streamer = stage(4, &quot;4/7 chunk-streamer&quot;, function()
 	return ChunkStreamer.new(chunkFolder)
 end)
+
+-- Spawn op de echte terreinhoogte zetten (anders sta je in een heuvel of val je)
+if streamer and streamer.generator and spawnLocation then
+	local generator = streamer.generator
+	local spawnBiome = generator:biomeAt(0, 0)
+	local spawnY = generator:heightAt(0, 0, spawnBiome) + 4
+	spawnLocation.Position = Vector3.new(0, spawnY, 0)
+	print(string.format(&quot;[Boot] spawn op hoogte %.1f (biome %d)&quot;, spawnY, spawnBiome))
+end
 
 -- === 5. eerste chunks + sfeer =============================================
 local function applyLighting()
@@ -11768,6 +11815,7 @@ PlayerState.startClock()
 -- === 6. effects + reality bar =============================================
 stage(6, &quot;6/7 effect-handlers&quot;, function()
 	Effects.init()
+	Npc.init()
 end)
 stage(7, &quot;7/7 Reality Bar + woorden-database&quot;, function()
 	RealityBar.init()
@@ -12003,6 +12051,315 @@ return Effects
 			</Item>
 			<Item class="ModuleScript" referent="RBX00000011">
 				<Properties>
+					<string name="Name">Npc</string>
+					<ProtectedString name="Source">--[[
+	Npc.lua  —  Test-NPC&#x27;s met een eigen woordenschat en een attack-bot
+
+	Waarom: je wil kunnen testen zonder tegen een echte speler te vechten.
+	Een NPC:
+	  • heeft een klein setje random woorden (Config.Testing.npcWords)
+	  • laat die woorden boven zijn hoofd zien (BillboardGui)
+	  • loopt op je af en slaat je als je binnen bereik staat
+	  • &quot;cast&quot; af en toe een van zijn woorden (visueel element + knockback)
+
+	Alleen actief als Config.Testing.spawnNpcButton aan staat.
+]]
+
+local Players = game:GetService(&quot;Players&quot;)
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+local RunService = game:GetService(&quot;RunService&quot;)
+local Workspace = game:GetService(&quot;Workspace&quot;)
+
+local Config = require(ReplicatedStorage.shared.Config)
+local WordDatabase = require(ReplicatedStorage.shared.WordDatabase)
+local Remotes = require(ReplicatedStorage.shared.Remotes)
+
+local Npc = {}
+
+local T = Config.Testing
+local active = {}
+
+local function makePart(parent, name, size, color, shape)
+	local part = Instance.new(&quot;Part&quot;)
+	part.Name = name
+	part.Size = size
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	if shape then
+		part.Shape = shape
+	end
+	return part
+end
+
+local function pickWords(count)
+	local words = {}
+	local rows = WordDatabase.ROWS
+	for _ = 1, count do
+		local row = rows[math.random(1, #rows)]
+		if row and row[1] then
+			words[#words + 1] = row[1]
+		end
+	end
+	return words
+end
+
+local function buildRig(name, position, words)
+	local model = Instance.new(&quot;Model&quot;)
+	model.Name = name
+	model:SetAttribute(&quot;IsTestNpc&quot;, true)
+
+	local root = makePart(model, &quot;HumanoidRootPart&quot;, Vector3.new(2, 2, 1), Color3.fromRGB(255, 255, 255))
+	root.Transparency = 1
+	root.CanCollide = false
+	root.CFrame = CFrame.new(position)
+
+	local torso = makePart(model, &quot;Torso&quot;, Vector3.new(2, 2, 1), Color3.fromRGB(70, 80, 110))
+	torso.CFrame = root.CFrame
+
+	local head = makePart(model, &quot;Head&quot;, Vector3.new(1.6, 1.6, 1.6), Color3.fromRGB(235, 210, 190), Enum.PartType.Ball)
+	head.CFrame = torso.CFrame * CFrame.new(0, 1.9, 0)
+
+	local armLeft = makePart(model, &quot;LeftArm&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(70, 80, 110))
+	armLeft.CFrame = torso.CFrame * CFrame.new(-1.5, 0, 0)
+	local armRight = makePart(model, &quot;RightArm&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(70, 80, 110))
+	armRight.CFrame = torso.CFrame * CFrame.new(1.5, 0, 0)
+	local legLeft = makePart(model, &quot;LeftLeg&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(45, 50, 70))
+	legLeft.CFrame = torso.CFrame * CFrame.new(-0.55, -2, 0)
+	local legRight = makePart(model, &quot;RightLeg&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(45, 50, 70))
+	legRight.CFrame = torso.CFrame * CFrame.new(0.55, -2, 0)
+
+	for _, piece in ipairs({ torso, head, armLeft, armRight, legLeft, legRight }) do
+		local weld = Instance.new(&quot;WeldConstraint&quot;)
+		weld.Part0 = root
+		weld.Part1 = piece
+		weld.Parent = piece
+	end
+
+	local hum = Instance.new(&quot;Humanoid&quot;)
+	hum.RigType = Enum.HumanoidRigType.R6
+	hum.DisplayName = name
+	hum.MaxHealth = T.npcHealth
+	hum.Health = T.npcHealth
+	hum.WalkSpeed = 15
+	hum.HipHeight = 2
+	hum.JumpPower = 45
+	hum.UseJumpPower = true
+	hum.BreakJointsOnDeath = false
+	hum.Parent = model
+
+	model.PrimaryPart = root
+	model.Parent = Workspace
+
+	-- woorden boven het hoofd
+	local billboard = Instance.new(&quot;BillboardGui&quot;)
+	billboard.Name = &quot;NpcWords&quot;
+	billboard.Size = UDim2.fromOffset(230, 44)
+	billboard.StudsOffset = Vector3.new(0, 2.4, 0)
+	billboard.AlwaysOnTop = true
+	billboard.Adornee = head
+	billboard.Parent = head
+
+	local label = Instance.new(&quot;TextLabel&quot;)
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(240, 243, 248)
+	label.BackgroundTransparency = 0.15
+	label.Font = Config.UI.fontBold
+	label.TextSize = 12
+	label.TextColor3 = Config.UI.ink
+	label.TextWrapped = true
+	label.Text = table.concat(words, &quot;  ·  &quot;)
+	label.Parent = billboard
+
+	local labelCorner = Instance.new(&quot;UICorner&quot;)
+	labelCorner.CornerRadius = UDim.new(0, 8)
+	labelCorner.Parent = label
+
+	local labelStroke = Instance.new(&quot;UIStroke&quot;)
+	labelStroke.Color = Color3.fromRGB(255, 255, 255)
+	labelStroke.Thickness = 1.5
+	labelStroke.Parent = label
+
+	return model, hum, head, words
+end
+
+--- Kleine visuele klap: een neon bol die meteen weer verdwijnt.
+local function burst(position, color)
+	local ball = Instance.new(&quot;Part&quot;)
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.new(3, 3, 3)
+	ball.Position = position
+	ball.Anchored = true
+	ball.CanCollide = false
+	ball.CanQuery = false
+	ball.CanTouch = false
+	ball.Material = Enum.Material.Neon
+	ball.Color = color
+	ball.Parent = Workspace
+
+	task.delay(0.18, function()
+		ball:Destroy()
+	end)
+end
+
+local function nearestTarget(npcRoot)
+	local bestPlayer, bestDistance = nil, math.huge
+	for _, player in ipairs(Players:GetPlayers()) do
+		local character = player.Character
+		local hrp = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
+		local hum = character and character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+		if hrp and hum and hum.Health &gt; 0 then
+			local distance = (hrp.Position - npcRoot.Position).Magnitude
+			if distance &lt; bestDistance then
+				bestPlayer, bestDistance = player, distance
+			end
+		end
+	end
+	return bestPlayer, bestDistance
+end
+
+local function removeOldest()
+	local entry = table.remove(active, 1)
+	if entry and entry.model then
+		entry.model:Destroy()
+	end
+end
+
+function Npc.spawn(position, name)
+	if #active &gt;= (T.maxNpcs or 3) then
+		removeOldest()
+	end
+
+	local words = pickWords(T.npcWords or 3)
+	local npcName = name or (&quot;TestNPC_&quot; .. math.random(100, 999))
+	local model, hum, head, npcWords = buildRig(npcName, position, words)
+	local root = model.PrimaryPart
+
+	local entry = {
+		model = model,
+		humanoid = hum,
+		root = root,
+		head = head,
+		words = npcWords,
+		bornAt = os.clock(),
+		nextAttack = 0,
+		nextCast = os.clock() + math.random(5, 8),
+	}
+	table.insert(active, entry)
+
+	hum.Died:Connect(function()
+		task.delay(1.5, function()
+			if model.Parent then
+				model:Destroy()
+			end
+		end)
+	end)
+
+	print(string.format(&quot;[Npc] %s gespawnd met woorden: %s&quot;, npcName, table.concat(npcWords, &quot;, &quot;)))
+	return entry
+end
+
+--- Spawnt een NPC een stukje voor de speler.
+function Npc.spawnForPlayer(player)
+	local character = player.Character
+	local hrp = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
+	local origin = hrp and hrp.Position or Vector3.new(0, 10, 0)
+	local look = hrp and hrp.CFrame.LookVector or Vector3.new(0, 0, -1)
+	local spot = origin + Vector3.new(look.X, 0, look.Z).Unit * 18 + Vector3.new(0, 6, 0)
+	return Npc.spawn(spot)
+end
+
+local function update()
+	local now = os.clock()
+	for index = #active, 1, -1 do
+		local entry = active[index]
+		local model = entry.model
+		local hum = entry.humanoid
+		local root = entry.root
+
+		if not model.Parent or not hum or hum.Health &lt;= 0 then
+			table.remove(active, index)
+		elseif now - entry.bornAt &gt; (T.npcLifetime or 240) then
+			model:Destroy()
+			table.remove(active, index)
+		else
+			local target, distance = nearestTarget(root)
+			if target then
+				local targetHrp = target.Character and target.Character:FindFirstChild(&quot;HumanoidRootPart&quot;)
+				if targetHrp then
+					if distance &gt; (T.npcAttackRange or 9) * 0.8 then
+						hum:MoveTo(targetHrp.Position)
+					else
+						hum:MoveTo(root.Position)
+
+						-- sla de speler
+						if now &gt; entry.nextAttack then
+							entry.nextAttack = now + (T.npcAttackCooldown or 1.2)
+							local targetHum = target.Character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+							if targetHum then
+								targetHum:TakeDamage(T.npcDamage or 8)
+								burst(targetHrp.Position, Color3.fromRGB(255, 90, 90))
+							end
+						end
+
+						-- cast af en toe een van zijn woorden
+						if now &gt; entry.nextCast then
+							entry.nextCast = now + math.random(7, 11)
+							local word = entry.words[math.random(1, #entry.words)]
+							if word and targetHrp then
+								burst(targetHrp.Position + Vector3.new(0, 2, 0), Color3.fromRGB(120, 200, 255))
+								local push = (targetHrp.Position - root.Position)
+								push = Vector3.new(push.X, 0, push.Z).Unit * 40
+								targetHrp.AssemblyLinearVelocity = targetHrp.AssemblyLinearVelocity + push
+								local announce = Remotes.serverEvent(&quot;Effects/Announce&quot;)
+								announce:FireAllClients({
+									playerName = model.Name,
+									slug = word,
+								})
+								print(string.format(&quot;[Npc] %s gebruikte «%s»&quot;, model.Name, word))
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+function Npc.init()
+	if not T.spawnNpcButton then
+		return
+	end
+
+	local remote = Remotes.serverEvent(&quot;Debug/SpawnNpc&quot;)
+	remote.OnServerEvent:Connect(function(player)
+		Npc.spawnForPlayer(player)
+	end)
+
+	local accumulator = 0
+	RunService.Heartbeat:Connect(function(dt)
+		accumulator = accumulator + dt
+		if accumulator &gt;= 0.2 then
+			accumulator = 0
+			update()
+		end
+	end)
+
+	print(&quot;[Npc] test-NPC&#x27;s actief (knop NPC rechtsboven)&quot;)
+end
+
+function Npc.count()
+	return #active
+end
+
+return Npc
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX00000012">
+				<Properties>
 					<string name="Name">PlayerState</string>
 					<ProtectedString name="Source">--[[
 	PlayerState.lua  —  Alles wat de server van één speler bijhoudt
@@ -12194,7 +12551,7 @@ return PlayerState
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000012">
+			<Item class="ModuleScript" referent="RBX00000013">
 				<Properties>
 					<string name="Name">RealityBar</string>
 					<ProtectedString name="Source">--[[
@@ -12379,11 +12736,11 @@ return RealityBar
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="Folder" referent="RBX00000013">
+			<Item class="Folder" referent="RBX00000014">
 				<Properties>
 					<string name="Name">effects</string>
 				</Properties>
-				<Item class="ModuleScript" referent="RBX00000014">
+				<Item class="ModuleScript" referent="RBX00000015">
 					<Properties>
 						<string name="Name">aircraft</string>
 						<ProtectedString name="Source">--[[
@@ -12585,7 +12942,7 @@ return Aircraft
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000015">
+				<Item class="ModuleScript" referent="RBX00000016">
 					<Properties>
 						<string name="Name">buff</string>
 						<ProtectedString name="Source">--[[
@@ -12726,7 +13083,7 @@ return Buff
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000016">
+				<Item class="ModuleScript" referent="RBX00000017">
 					<Properties>
 						<string name="Name">core</string>
 						<ProtectedString name="Source">--[[
@@ -13083,7 +13440,7 @@ return Core
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000017">
+				<Item class="ModuleScript" referent="RBX00000018">
 					<Properties>
 						<string name="Name">device</string>
 						<ProtectedString name="Source">--[[
@@ -13262,7 +13619,7 @@ return Device
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000018">
+				<Item class="ModuleScript" referent="RBX00000019">
 					<Properties>
 						<string name="Name">disaster</string>
 						<ProtectedString name="Source">--[[
@@ -13445,7 +13802,7 @@ return Disaster
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000019">
+				<Item class="ModuleScript" referent="RBX0000001A">
 					<Properties>
 						<string name="Name">generic</string>
 						<ProtectedString name="Source">--[[
@@ -13532,7 +13889,7 @@ return Generic
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX0000001A">
+				<Item class="ModuleScript" referent="RBX0000001B">
 					<Properties>
 						<string name="Name">structure</string>
 						<ProtectedString name="Source">--[[
@@ -13648,7 +14005,7 @@ return Structure
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX0000001B">
+				<Item class="ModuleScript" referent="RBX0000001C">
 					<Properties>
 						<string name="Name">vehicle</string>
 						<ProtectedString name="Source">--[[
@@ -13789,7 +14146,7 @@ return Vehicle
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX0000001C">
+				<Item class="ModuleScript" referent="RBX0000001D">
 					<Properties>
 						<string name="Name">weapon</string>
 						<ProtectedString name="Source">--[[
@@ -13891,11 +14248,11 @@ return Weapon
 				</Item>
 			</Item>
 		</Item>
-		<Item class="Folder" referent="RBX0000001D">
+		<Item class="Folder" referent="RBX0000001E">
 			<Properties>
 				<string name="Name">World</string>
 			</Properties>
-			<Item class="ModuleScript" referent="RBX0000001E">
+			<Item class="ModuleScript" referent="RBX0000001F">
 				<Properties>
 					<string name="Name">ChunkStreamer</string>
 					<ProtectedString name="Source">--[[
@@ -13948,7 +14305,7 @@ function ChunkStreamer:record(cx, cz)
 			cz = cz,
 			model = nil,
 			state = &quot;unloaded&quot;, -- unloaded | building | loaded | frozen
-			visited = false, -- nooit opnieuw genereren als hij al eens bezocht is
+			terrainRegion = nil, -- smooth-modus: welke Terrain-regio bij deze chunk hoort
 			playersInside = 0,
 			lastFreeze = nil,
 		}
@@ -14018,8 +14375,9 @@ function ChunkStreamer:load(rec)
 		return
 	end
 	rec.state = &quot;building&quot;
-	local model = self.generator:build(rec.cx, rec.cz, self.parent)
+	local model, region = self.generator:build(rec.cx, rec.cz, self.parent)
 	rec.model = model
+	rec.terrainRegion = region
 
 	local snap = self.frozen[rec.key]
 	if snap then
@@ -14041,6 +14399,18 @@ function ChunkStreamer:unload(rec)
 	self.frozen[rec.key] = self:snapshot(rec.model)
 	rec.model:Destroy()
 	rec.model = nil
+
+	-- smooth-modus: ook de Terrain-voxels van deze chunk weghalen
+	if rec.terrainRegion then
+		local r = rec.terrainRegion
+		pcall(function()
+			workspace.Terrain:ClearRegion(
+				Vector3.new(r.minX, r.minY, r.minZ),
+				Vector3.new(r.maxX, r.maxY, r.maxZ)
+			)
+		end)
+		rec.terrainRegion = nil
+	end
 	rec.state = &quot;frozen&quot;
 	self.loadedCount = math.max(0, self.loadedCount - 1)
 end
@@ -14094,16 +14464,20 @@ function ChunkStreamer:update(playerPositions)
 		return a.dist &lt; b.dist
 	end)
 
-	-- 1. laden binnen budget
+	-- 1. laden binnen budget (smooth terrain is zwaarder: 1 chunk per frame)
 	local budget = Config.World.chunkBuildBudgetMs / 1000
+	local smooth = (Config.World.terrainMode or &quot;parts&quot;) == &quot;smooth&quot;
+	local perFrame = smooth and 1 or math.huge
+	local built = 0
 	local started = os.clock()
 	for _, item in ipairs(needed) do
-		if os.clock() - started &gt; budget then
+		if os.clock() - started &gt; budget or built &gt;= perFrame then
 			break
 		end
 		local rec = self:record(item.cx, item.cz)
 		if rec.state ~= &quot;loaded&quot; then
 			self:load(rec)
+			built = built + 1
 		end
 	end
 
@@ -14143,7 +14517,7 @@ return ChunkStreamer
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000001F">
+			<Item class="ModuleScript" referent="RBX00000020">
 				<Properties>
 					<string name="Name">Decor</string>
 					<ProtectedString name="Source">--[[
@@ -14431,7 +14805,7 @@ return Decor
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000020">
+			<Item class="ModuleScript" referent="RBX00000021">
 				<Properties>
 					<string name="Name">Noise</string>
 					<ProtectedString name="Source">--[[
@@ -14525,7 +14899,7 @@ return Noise
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000021">
+			<Item class="ModuleScript" referent="RBX00000022">
 				<Properties>
 					<string name="Name">SafeZone</string>
 					<ProtectedString name="Source">--[[
@@ -14646,7 +15020,7 @@ return SafeZone
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000022">
+			<Item class="ModuleScript" referent="RBX00000023">
 				<Properties>
 					<string name="Name">Seed</string>
 					<ProtectedString name="Source">--[[
@@ -14740,7 +15114,7 @@ return Seed
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000023">
+			<Item class="ModuleScript" referent="RBX00000024">
 				<Properties>
 					<string name="Name">TerrainGenerator</string>
 					<ProtectedString name="Source">--[[
@@ -14769,7 +15143,8 @@ local Decor = require(script.Parent.Decor)
 local TerrainGenerator = {}
 TerrainGenerator.__index = TerrainGenerator
 
-local TILES = 8 -- 8x8 blokken per chunk (512 / 8 = 64 studs per blok)
+local TILES = 8
+local BOTTOM_Y = -180 -- onderkant van de wereld: hier begint elke kolom -- 8x8 blokken per chunk (512 / 8 = 64 studs per blok)
 
 local BIOME_RULES = {
 	-- naam, hoogte-factor, amplitude, water?
@@ -14840,6 +15215,80 @@ function TerrainGenerator:heightAt(worldX, worldZ, biomeIndex)
 	return h
 end
 
+--- Terrain eenmalig mooi instellen (water, geen losse voxel-randjes).
+local function styleTerrain(terrain)
+	if terrain:GetAttribute(&quot;RealityStyled&quot;) then
+		return
+	end
+	terrain:SetAttribute(&quot;RealityStyled&quot;, true)
+	terrain.WaterColor = Color3.fromRGB(40, 112, 190)
+	terrain.WaterWaveSize = 0.35
+	terrain.WaterWaveSpeed = 9
+	terrain.WaterReflectance = 0.12
+	terrain.WaterTransparency = 0.22
+	terrain.Decoration = true
+end
+
+--- Vult één chunk met echte Terrain-voxels. Geeft de regio terug (voor ClearRegion).
+function TerrainGenerator:fillTerrain(cx, cz, biomeIndex, biome)
+	local terrain = workspace.Terrain
+	styleTerrain(terrain)
+
+	local size = Config.World.chunkSize
+	local voxel = math.max(4, Config.World.terrainVoxel or 8)
+	local seaLevel = Config.World.seaLevel or 2
+	local columns = math.floor(size / voxel)
+	local originX = cx * size
+	local originZ = cz * size
+	local material = Enum.Material[biome.material] or Enum.Material.Grass
+	local waterMaterial = Enum.Material.Water
+
+	local maxTop = -math.huge
+
+	for ix = 0, columns - 1 do
+		for iz = 0, columns - 1 do
+			local wx = originX + (ix + 0.5) * voxel
+			local wz = originZ + (iz + 0.5) * voxel
+			local h = self:heightAt(wx, wz, biomeIndex)
+
+			if h &gt; BOTTOM_Y then
+				local height = h - BOTTOM_Y
+				terrain:FillBlock(
+					CFrame.new(wx, BOTTOM_Y + height / 2, wz),
+					Vector3.new(voxel, height, voxel),
+					material
+				)
+			end
+
+			-- oceaan: water van de grond tot seaLevel
+			if biomeIndex == 6 and h &lt; seaLevel then
+				local waterHeight = seaLevel - h
+				if waterHeight &gt; 1 then
+					terrain:FillBlock(
+						CFrame.new(wx, h + waterHeight / 2, wz),
+						Vector3.new(voxel, waterHeight, voxel),
+						waterMaterial
+					)
+				end
+			end
+
+			if h &gt; maxTop then
+				maxTop = h
+			end
+		end
+	end
+
+	local top = math.max(maxTop, seaLevel) + 8
+	return {
+		minX = originX,
+		minY = BOTTOM_Y - 8,
+		minZ = originZ,
+		maxX = originX + size,
+		maxY = top,
+		maxZ = originZ + size,
+	}
+end
+
 local function makePart(parent, name, size, cframe, color, material)
 	local part = Instance.new(&quot;Part&quot;)
 	part.Name = name
@@ -14866,6 +15315,15 @@ function TerrainGenerator:build(cx, cz, parent)
 	model:SetAttribute(&quot;Biome&quot;, biome.name)
 	model:SetAttribute(&quot;ServerSeed&quot;, self.seed)
 	model.Parent = parent
+
+	if (Config.World.terrainMode or &quot;parts&quot;) == &quot;smooth&quot; then
+		model:SetAttribute(&quot;TerrainMode&quot;, &quot;smooth&quot;)
+		local region = self:fillTerrain(cx, cz, biomeIndex, biome)
+		Decor.populate(self, model, cx, cz, biomeIndex)
+		return model, region
+	end
+
+	model:SetAttribute(&quot;TerrainMode&quot;, &quot;parts&quot;)
 
 	local size = Config.World.chunkSize
 	local tile = size / TILES
@@ -15184,25 +15642,6 @@ worldText.TextColor3 = UI.textDim
 worldText.Text = &quot;Sector 0,0&quot;
 worldText.Parent = worldPanel
 
--- safezone badge
-local safeBadge = Instance.new(&quot;TextLabel&quot;)
-safeBadge.Name = &quot;SafeZone&quot;
-safeBadge.AnchorPoint = Vector2.new(0.5, 0)
-safeBadge.Position = UDim2.new(0.5, 0, 0, 16)
-safeBadge.Size = UDim2.fromOffset(180, 30)
-safeBadge.BackgroundColor3 = Color3.fromRGB(120, 80, 255)
-safeBadge.BackgroundTransparency = 0.35
-safeBadge.Font = UI.fontBold
-safeBadge.TextSize = 14
-safeBadge.TextColor3 = Color3.fromRGB(230, 220, 255)
-safeBadge.Text = &quot;SAFEZONE · 0 schade&quot;
-safeBadge.Visible = false
-safeBadge.Parent = gui
-
-local safeCorner = Instance.new(&quot;UICorner&quot;)
-safeCorner.CornerRadius = UDim.new(0, 8)
-safeCorner.Parent = safeBadge
-
 -- buff-chips
 local buffFrame = Instance.new(&quot;Frame&quot;)
 buffFrame.Name = &quot;Buffs&quot;
@@ -15273,9 +15712,6 @@ RunService.Heartbeat:Connect(function(dt)
 
 	if hrp then
 		local position = hrp.Position
-		local inZone = (Vector2.new(position.X, position.Z)).Magnitude &lt;= (seedInfo.safezone or 50)
-		safeBadge.Visible = inZone
-
 		if lastBuffCheck &gt; 1 then
 			local sectorX = math.floor(position.X / 1000000)
 			local sectorZ = math.floor(position.Z / 1000000)
@@ -15347,6 +15783,47 @@ end)
 
 shopButton.MouseLeave:Connect(function()
 	TweenService:Create(shopButton, TweenInfo.new(0.2), { BackgroundTransparency = 0.16 }):Play()
+end)
+
+-- testknop: spawnt een NPC met een paar random woorden (alleen voor testen)
+local spawnNpcEvent = Remotes.get(&quot;RemoteEvent&quot;, &quot;Debug/SpawnNpc&quot;)
+
+local npcButton = Instance.new(&quot;TextButton&quot;)
+npcButton.Name = &quot;NpcButton&quot;
+npcButton.AnchorPoint = Vector2.new(1, 0)
+npcButton.Position = UDim2.new(1, -16, 0, 70)
+npcButton.Size = UDim2.fromOffset(136, 38)
+npcButton.BackgroundColor3 = UI.frost
+npcButton.BackgroundTransparency = 0.16
+npcButton.BorderSizePixel = 0
+npcButton.AutoButtonColor = false
+npcButton.Font = UI.fontBold
+npcButton.TextSize = 14
+npcButton.TextColor3 = UI.ink
+npcButton.Text = &quot;NPC   +&quot;
+npcButton.Parent = gui
+
+local npcCorner = Instance.new(&quot;UICorner&quot;)
+npcCorner.CornerRadius = UDim.new(0, 12)
+npcCorner.Parent = npcButton
+
+local npcStroke = Instance.new(&quot;UIStroke&quot;)
+npcStroke.Color = UI.strokeWhite
+npcStroke.Thickness = 2
+npcStroke.Transparency = 0.08
+npcStroke.Parent = npcButton
+
+npcButton.MouseButton1Click:Connect(function()
+	if spawnNpcEvent then
+		spawnNpcEvent:FireServer()
+		print(&quot;[Test] NPC-spawn aangevraagd&quot;)
+		npcButton.Text = &quot;NPC   …&quot;
+		task.delay(0.8, function()
+			npcButton.Text = &quot;NPC   +&quot;
+		end)
+	else
+		warn(&quot;[Test] Debug/SpawnNpc remote niet gevonden&quot;)
+	end
 end)
 
 shopButton.MouseButton1Click:Connect(function()
@@ -16021,24 +16498,30 @@ setProgress(0, &quot;verbinden met server…&quot;, 7)
 				<Properties>
 					<string name="Name">Parkour</string>
 					<ProtectedString name="Source">--[[
-	Parkour.client.lua  —  Shift, C, slides, rolls, vaults en wallruns
+	Parkour.client.lua  —  Bewegen, dash en vliegen
 
-	Combo&#x27;s uit het design:
+	Toetsen:
 	  Shift               sprint (1.6x)
-	  C (ingedrukt)       prone: laag hitbox, kruipen door gaten, valt niet van randen
-	  Shift + C           slide (1.25x + lage hitbox)
-	  Q (of 2x W)         dash — werkt ook in de lucht en met &quot;fly&quot;
-	  dash + Space        vault: landing op snelheid, daarna slide
-	  dash + A/D + Space  wallrun, verlengbaar met &quot;grip&quot;/&quot;robotarms&quot;
+	  C (ingedrukt)       prone: laag, kruipen door gaten
+	  Shift + C           slide
+	  Q (of 2x W)         dash: 20 studs vooruit, verdeeld over 3 seconden,
+	                      met trail + FOV-kick als &quot;animatie&quot;
+	  dash + Space        vault
+	  dash + A/D + Space  wallrun (verlengbaar met &quot;grip&quot;/&quot;robotarms&quot;)
 
-	De client zet alleen Attributes + Humanoid-statistieken; de server blijft
-	de baas over schade en effecten.
+	Fly is gefixt: vroeger duwde de client je elke frame naar voren (12 studs/s
+	blijvende versnelling → je schoot automatisch weg). Nu geldt:
+	  • geen toets = blijven hangen
+	  • W/A/S/D = vliegen in die richting, max `Config.Movement.flySpeed`
+	  • Space = stijgen, LeftControl = dalen
 ]]
 
 local Players = game:GetService(&quot;Players&quot;)
 local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
 local UserInputService = game:GetService(&quot;UserInputService&quot;)
 local RunService = game:GetService(&quot;RunService&quot;)
+local TweenService = game:GetService(&quot;TweenService&quot;)
+local Workspace = game:GetService(&quot;Workspace&quot;)
 
 local Config = require(ReplicatedStorage.shared.Config)
 local M = Config.Movement
@@ -16052,7 +16535,9 @@ local lastWTap = 0
 local wallrunUntil = 0
 local slideUntil = 0
 local wasDashing = false
-local dashUntil = 0
+local dashStart = -math.huge
+local dashUntil = -math.huge
+local dashCooldownUntil = 0
 
 local function humanoid()
 	local character = player.Character
@@ -16085,10 +16570,47 @@ local function setMode(newMode)
 	end
 end
 
---- Dash: een korte burst vooruit. Werkt op de grond, in de lucht en met &quot;fly&quot;.
+--- Trail tussen twee attachments op de HumanoidRootPart (de dash-&quot;animatie&quot;).
+local function buildTrail(hrp)
+	local existing = hrp:FindFirstChild(&quot;DashTrail&quot;)
+	if existing then
+		return existing
+	end
+
+	local front = Instance.new(&quot;Attachment&quot;)
+	front.Name = &quot;DashFront&quot;
+	front.Position = Vector3.new(0, 0.7, 0.4)
+	front.Parent = hrp
+
+	local back = Instance.new(&quot;Attachment&quot;)
+	back.Name = &quot;DashBack&quot;
+	back.Position = Vector3.new(0, -0.7, -0.4)
+	back.Parent = hrp
+
+	local trail = Instance.new(&quot;Trail&quot;)
+	trail.Name = &quot;DashTrail&quot;
+	trail.Attachment0 = front
+	trail.Attachment1 = back
+	trail.Lifetime = 0.32
+	trail.MinLength = 0.1
+	trail.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 200, 255))
+	trail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	trail.Enabled = false
+	trail.Parent = hrp
+	return trail
+end
+
+--- Dash: 20 studs vooruit, gelijkmatig over 3 seconden (Config.Movement).
 local function dash()
 	local now = os.clock()
-	if now &lt; dashUntil then
+	if now &lt; dashCooldownUntil then
 		return
 	end
 
@@ -16098,38 +16620,42 @@ local function dash()
 		return
 	end
 
-	dashUntil = now + (M.dashCooldown or 1.1)
-
-	local flying = player:GetAttribute(&quot;Flying&quot;) == true or hum:GetState() == Enum.HumanoidStateType.Freefall
-	local boost = M.walkSpeed * (M.dashSpeed or M.rollBoost) * (flying and (M.dashAirBoost or 1) or 1)
-	local look = hrp.CFrame.LookVector
-	local up = flying and look.Y * boost or math.max(hrp.AssemblyLinearVelocity.Y, 0)
-	hrp.AssemblyLinearVelocity = Vector3.new(look.X * boost, up, look.Z * boost)
-
-	if not flying then
-		hum.HipHeight = 0.9
-	end
-
+	dashCooldownUntil = now + (M.dashCooldown or 1.1)
+	dashStart = now
+	dashUntil = now + (M.dashGlideTime or 3)
 	wasDashing = true
 	player:SetAttribute(&quot;Dashing&quot;, true)
-	task.delay(M.dashDuration or 0.4, function()
+
+	-- animatie 1: trail
+	local trail = buildTrail(hrp)
+	if trail then
+		trail.Enabled = true
+	end
+
+	-- animatie 2: korte FOV-kick
+	local camera = Workspace.CurrentCamera
+	if camera then
+		local baseFov = camera.FieldOfView
+		TweenService:Create(camera, TweenInfo.new(0.16, Enum.EasingStyle.Quad), {
+			FieldOfView = baseFov + 6,
+		}):Play()
+		task.delay(0.2, function()
+			TweenService:Create(camera, TweenInfo.new(0.7, Enum.EasingStyle.Quad), {
+				FieldOfView = baseFov,
+			}):Play()
+		end)
+	end
+
+	task.delay(M.dashGlideTime or 3, function()
 		wasDashing = false
 		player:SetAttribute(&quot;Dashing&quot;, false)
+		if trail then
+			trail.Enabled = false
+		end
 		if mode == &quot;normal&quot; then
 			setMode(&quot;normal&quot;)
 		end
 	end)
-end
-
-local function airSpeed()
-	local character = player.Character
-	local hrp = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
-	if not hrp then
-		return
-	end
-	local multiplier = player:GetAttribute(&quot;AirSpeedMultiplier&quot;) or 1
-	local mult = player:GetAttribute(&quot;IqFlightMultiplier&quot;) or 1
-	hrp.AssemblyLinearVelocity = hrp.AssemblyLinearVelocity + hrp.CFrame.LookVector * (12 * multiplier * mult)
 end
 
 UserInputService.InputBegan:Connect(function(inputObject, processed)
@@ -16197,19 +16723,59 @@ RunService.Heartbeat:Connect(function(dt)
 		setMode(&quot;normal&quot;)
 	end
 
-	-- &quot;fly&quot;: lucht-snelheid + oneindig springen
 	local hum, character = humanoid()
-	if hum and character then
-		local hrp = character:FindFirstChild(&quot;HumanoidRootPart&quot;)
-		if hrp and hum:GetState() == Enum.HumanoidStateType.Freefall then
-			if player:GetAttribute(&quot;Flying&quot;) then
-				airSpeed()
-			end
+	if not (hum and character) then
+		return
+	end
+	local hrp = character:FindFirstChild(&quot;HumanoidRootPart&quot;)
+	if not hrp then
+		return
+	end
+
+	-- dash-glide: 20 studs in 3 s, snel beginnend en vloeiend afremmend
+	local now = os.clock()
+	if now &lt; dashUntil then
+		local total = M.dashGlideTime or 3
+		local progress = math.clamp((now - dashStart) / total, 0, 1)
+		local peakSpeed = 2 * (M.dashDistance or 20) / total
+		local desired = peakSpeed * (1 - progress)
+
+		local current = hrp.AssemblyLinearVelocity
+		local look = hrp.CFrame.LookVector
+		local target = Vector3.new(look.X * desired, 0, look.Z * desired)
+		local horizontal = Vector3.new(current.X, 0, current.Z)
+		local blended = horizontal:Lerp(target, math.clamp(dt * 9, 0, 1))
+		hrp.AssemblyLinearVelocity = Vector3.new(blended.X, current.Y, blended.Z)
+	elseif wasDashing and dashUntil &gt; -math.huge then
+		wasDashing = false
+	end
+
+	-- &quot;fly&quot;: gecontroleerd vliegen, niet automatisch vooruit schieten
+	if player:GetAttribute(&quot;Flying&quot;) then
+		local speed = (M.flySpeed or 38) * (player:GetAttribute(&quot;AirSpeedMultiplier&quot;) or 1) * 0.6
+		local direction = hum.MoveDirection
+		local current = hrp.AssemblyLinearVelocity
+		local target
+
+		if direction.Magnitude &gt; 0.05 then
+			target = direction * speed
+		else
+			target = Vector3.new(0, math.min(current.Y, 0), 0)
 		end
-		if player:GetAttribute(&quot;InfiniteJump&quot;) and hum:GetState() ~= Enum.HumanoidStateType.Jumping then
-			if UserInputService:IsKeyDown(Enum.KeyCode.Space) and hum:GetState() == Enum.HumanoidStateType.Freefall then
-				hum:ChangeState(Enum.HumanoidStateType.Jumping)
-			end
+
+		if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+			target = Vector3.new(target.X, speed * 0.7, target.Z)
+		elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+			target = Vector3.new(target.X, -speed * 0.7, target.Z)
+		end
+
+		hrp.AssemblyLinearVelocity = current:Lerp(target, math.clamp(dt * (M.flyAccel or 8), 0, 1))
+	end
+
+	-- &quot;fly&quot;: oneindig springen
+	if player:GetAttribute(&quot;InfiniteJump&quot;) and hum:GetState() ~= Enum.HumanoidStateType.Jumping then
+		if UserInputService:IsKeyDown(Enum.KeyCode.Space) and hum:GetState() == Enum.HumanoidStateType.Freefall then
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
 		end
 	end
 end)
@@ -16235,6 +16801,7 @@ end)
 
 	  Interface-namen (blijven gelijk, zie docs/PROJECT_MAP.md):
 	    RealityBarGui.Panel.Input, .Charges.Pip1..3, .Hints, .Toast
+	Het paneel staat boven-midden (top-center), niet meer onderaan.
 ]]
 
 local Players = game:GetService(&quot;Players&quot;)
@@ -16273,8 +16840,8 @@ gui.Parent = playerGui
 -- zachte schaduw onder de bel
 local shadow = Instance.new(&quot;Frame&quot;)
 shadow.Name = &quot;PanelShadow&quot;
-shadow.AnchorPoint = Vector2.new(0.5, 1)
-shadow.Position = UDim2.new(0.5, 2, 1, -20)
+shadow.AnchorPoint = Vector2.new(0.5, 0)
+shadow.Position = UDim2.new(0.5, 2, 0, 20)
 shadow.Size = UDim2.fromOffset(PANEL_WIDTH + 8, PANEL_HEIGHT)
 shadow.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 shadow.BackgroundTransparency = 0.62
@@ -16289,8 +16856,8 @@ shadowCorner.Parent = shadow
 -- de mat-doorzichtige bel
 local panel = Instance.new(&quot;Frame&quot;)
 panel.Name = &quot;Panel&quot;
-panel.AnchorPoint = Vector2.new(0.5, 1)
-panel.Position = UDim2.new(0.5, 0, 1, -24)
+panel.AnchorPoint = Vector2.new(0.5, 0)
+panel.Position = UDim2.new(0.5, 0, 0, 16)
 panel.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT)
 panel.BackgroundColor3 = UI.frost
 panel.BackgroundTransparency = UI.frostTransparency
@@ -16446,8 +17013,8 @@ hintsLayout.Parent = hints
 -- toast: pill boven de bel
 local toast = Instance.new(&quot;TextLabel&quot;)
 toast.Name = &quot;Toast&quot;
-toast.AnchorPoint = Vector2.new(0.5, 1)
-toast.Position = UDim2.new(0.5, 0, 1, -178)
+toast.AnchorPoint = Vector2.new(0.5, 0)
+toast.Position = UDim2.new(0.5, 0, 1, 8)
 toast.Size = UDim2.fromOffset(PANEL_WIDTH, 32)
 toast.BackgroundColor3 = UI.frost
 toast.BackgroundTransparency = 1
@@ -16457,7 +17024,7 @@ toast.TextColor3 = UI.ink
 toast.TextTransparency = 1
 toast.Text = &quot;&quot;
 toast.ZIndex = 5
-toast.Parent = gui
+toast.Parent = panel
 
 local toastCorner = Instance.new(&quot;UICorner&quot;)
 toastCorner.CornerRadius = UDim.new(0, 9)
@@ -16472,8 +17039,8 @@ toastStroke.Parent = toast
 -- fuzzy badge
 local fuzzyBadge = Instance.new(&quot;TextLabel&quot;)
 fuzzyBadge.Name = &quot;FuzzyBadge&quot;
-fuzzyBadge.AnchorPoint = Vector2.new(0.5, 1)
-fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -216)
+fuzzyBadge.AnchorPoint = Vector2.new(0.5, 0)
+fuzzyBadge.Position = UDim2.new(0.5, 0, 1, 46)
 fuzzyBadge.Size = UDim2.fromOffset(320, 24)
 fuzzyBadge.BackgroundColor3 = UI.frost
 fuzzyBadge.BackgroundTransparency = 1
@@ -16482,7 +17049,7 @@ fuzzyBadge.TextSize = 12
 fuzzyBadge.TextColor3 = UI.chargeDot
 fuzzyBadge.Text = &quot;&quot;
 fuzzyBadge.ZIndex = 5
-fuzzyBadge.Parent = gui
+fuzzyBadge.Parent = panel
 
 local fuzzyCorner = Instance.new(&quot;UICorner&quot;)
 fuzzyCorner.CornerRadius = UDim.new(0, 7)
@@ -16597,8 +17164,6 @@ local function renderHints(matches)
 	hints.Size = UDim2.new(1, -40, 0, height)
 	panel.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT + height + 6)
 	shadow.Size = UDim2.fromOffset(PANEL_WIDTH + 8, PANEL_HEIGHT + height + 6)
-	toast.Position = UDim2.new(0.5, 0, 1, -(PANEL_HEIGHT + height + 28))
-	fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -(PANEL_HEIGHT + height + 66))
 end
 
 -- === remote handlers ======================================================

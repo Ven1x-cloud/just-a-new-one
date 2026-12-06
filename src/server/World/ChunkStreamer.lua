@@ -48,7 +48,7 @@ function ChunkStreamer:record(cx, cz)
 			cz = cz,
 			model = nil,
 			state = "unloaded", -- unloaded | building | loaded | frozen
-			visited = false, -- nooit opnieuw genereren als hij al eens bezocht is
+			terrainRegion = nil, -- smooth-modus: welke Terrain-regio bij deze chunk hoort
 			playersInside = 0,
 			lastFreeze = nil,
 		}
@@ -118,8 +118,9 @@ function ChunkStreamer:load(rec)
 		return
 	end
 	rec.state = "building"
-	local model = self.generator:build(rec.cx, rec.cz, self.parent)
+	local model, region = self.generator:build(rec.cx, rec.cz, self.parent)
 	rec.model = model
+	rec.terrainRegion = region
 
 	local snap = self.frozen[rec.key]
 	if snap then
@@ -141,6 +142,18 @@ function ChunkStreamer:unload(rec)
 	self.frozen[rec.key] = self:snapshot(rec.model)
 	rec.model:Destroy()
 	rec.model = nil
+
+	-- smooth-modus: ook de Terrain-voxels van deze chunk weghalen
+	if rec.terrainRegion then
+		local r = rec.terrainRegion
+		pcall(function()
+			workspace.Terrain:ClearRegion(
+				Vector3.new(r.minX, r.minY, r.minZ),
+				Vector3.new(r.maxX, r.maxY, r.maxZ)
+			)
+		end)
+		rec.terrainRegion = nil
+	end
 	rec.state = "frozen"
 	self.loadedCount = math.max(0, self.loadedCount - 1)
 end
@@ -194,16 +207,20 @@ function ChunkStreamer:update(playerPositions)
 		return a.dist < b.dist
 	end)
 
-	-- 1. laden binnen budget
+	-- 1. laden binnen budget (smooth terrain is zwaarder: 1 chunk per frame)
 	local budget = Config.World.chunkBuildBudgetMs / 1000
+	local smooth = (Config.World.terrainMode or "parts") == "smooth"
+	local perFrame = smooth and 1 or math.huge
+	local built = 0
 	local started = os.clock()
 	for _, item in ipairs(needed) do
-		if os.clock() - started > budget then
+		if os.clock() - started > budget or built >= perFrame then
 			break
 		end
 		local rec = self:record(item.cx, item.cz)
 		if rec.state ~= "loaded" then
 			self:load(rec)
+			built = built + 1
 		end
 	end
 

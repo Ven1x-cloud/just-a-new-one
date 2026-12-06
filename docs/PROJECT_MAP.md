@@ -39,7 +39,7 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | In-game naam | Soort | Bestand | Wat het doet |
 |---|---|---|---|
 | `RealityBarGui` | `ScreenGui` | `src/client/RealityBar.client.lua` | Hoofd-GUI van de Reality Bar |
-| `RealityBarGui.Panel` | `Frame` | idem | Het balkje onderaan |
+| `RealityBarGui.Panel` | `Frame` | idem | Het balkje **boven-midden** (top-center, `AnchorPoint 0.5,0`) |
 | `RealityBarGui.Panel.Charges` | `Frame` | idem | 3 pips + cooldown-tekst |
 | `RealityBarGui.Panel.Charges.Pip1..3` | `Frame` (rond) | idem | Donkerrode charge-stip |
 | `RealityBarGui.Panel.Charges.Cooldown` | `TextLabel` | idem | Timer onder de stippen: "volgende charge over 12.4s" |
@@ -52,7 +52,7 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | `HudGui` | `ScreenGui` | `src/client/Hud.client.lua` | Level, xp, geld, sector |
 | `HudGui.LevelPanel` | `Frame` | idem | Word Level + xp-balk |
 | `HudGui.WorldPanel` | `Frame` | idem | `Sector 3,-2 · lokaal …` |
-| `HudGui.SafeZone` | `TextLabel` | idem | "SAFEZONE · 0 schade" |
+| `HudGui.NpcButton` | `TextButton` | idem | Testknop "NPC +": spawnt een NPC (zie `Npc.lua`) |
 | `HudGui.Buffs` | `Frame` | idem | Buff-chips per element |
 | `IqGui` | `ScreenGui` | `src/client/Iq.client.lua` | Blauwe hack-overlay |
 | `IqGui.Panel` | `Frame` | idem | Tactische info |
@@ -71,13 +71,14 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 
 | In-game naam | Soort | Bestand | Wat het doet |
 |---|---|---|---|
-| `Workspace.Spawn` | `SpawnLocation` | `src/server/Main.server.lua` | Spawnpunt op (0,0,0) |
+| `Workspace.Spawn` | `SpawnLocation` | `src/server/Main.server.lua` | Spawnpunt, op de echte terreinhoogte van chunk 0,0 |
 | `Workspace.SpawnSafeZone` | `Model` | `src/server/World/SafeZone.lua` | 50-stud zone, 0 schade |
 | `Workspace.SpawnSafeZone.SafeZoneRing` | `Part` (cilinder) | idem | Paarse ring |
 | `Workspace.Chunks` | `Folder` | `src/server/World/ChunkStreamer.lua` | Alle geladen chunks |
-| `Workspace.Chunks.Chunk_<x>_<z>` | `Model` | `src/server/World/TerrainGenerator.lua` | Eén chunk (512 studs) |
-| `Workspace.Chunks.Chunk_x_z.Tile_<i>_<j>` | `Part` | idem | Terreinblok (64 studs) |
-| `Workspace.Chunks.Chunk_x_z.Water` | `Part` | idem | Water in oceaan-biome |
+| `Workspace.Chunks.Chunk_<x>_<z>` | `Model` | `src/server/World/TerrainGenerator.lua` | Eén chunk (512 studs): decor + attributen |
+| `Workspace.Terrain` | `Terrain` | idem (`terrainMode = "smooth"`) | Glooiende voxels: per kolom van 16 studs een `FillBlock` van bodem tot hoogte; water tot `seaLevel` in de oceaan-biome. Wordt bij ontladen met `ClearRegion` opgeruimd |
+| `Workspace.Chunks.Chunk_x_z.Tile_<i>_<j>` | `Part` | idem (`terrainMode = "parts"`) | Fallback-modus: terreinblok van 64 studs |
+| `Workspace.Chunks.Chunk_x_z.Water` | `Part` | idem (`terrainMode = "parts"`) | Fallback-water in oceaan-biome |
 | `Workspace.Chunks.Chunk_x_z.Gras` | `Part` | `src/server/World/Decor.lua` | Graspol (waait via Attributes) |
 | `Workspace.Chunks.Chunk_x_z.Stam` | `Part` | idem | Boomstam, per boom uniek |
 | `Workspace.Chunks.Chunk_x_z.Tak` | `Part` | idem | 2–4 takken per boom |
@@ -117,7 +118,8 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | `Remotes.World.Seed` | `RemoteEvent` | server → client | `{seed, chunkSize, safezone}` |
 | `Remotes.Boot.Progress` (`Boot/Progress`) | `RemoteEvent` | server → alle clients | `{index, total, label, state}` — state `step`/`ready`/`error` |
 | `Remotes.World.ChunkInfo` | `RemoteEvent` | server → client | debug/kaart |
-| `Remotes.Effects.Announce` | `RemoteEvent` | server → alle clients | wie gebruikte welk woord |
+| `Remotes.Effects.Announce` | `RemoteEvent` | server → alle clients | wie gebruikte welk woord (ook test-NPC's) |
+| `Remotes.Debug.SpawnNpc` (`Debug/SpawnNpc`) | `RemoteEvent` | client → server | leeg; server spawnt een test-NPC bij de speler (`Config.Testing`) |
 
 ### Attributes (het contract tussen server en client)
 
@@ -138,7 +140,9 @@ De server is de baas; de client leest alleen. Deze attributen zijn de "API":
 | `InSafeZone` | Character | 0 schade in de 50-stud zone |
 | `WordSlug`, `Owner`, `EndsAt`, `VehicleType`, `Radius` | Effect-model | wat het is + hoe lang |
 | `ChunkX`, `ChunkZ`, `Biome`, `ServerSeed` | Chunk-model | wereldinfo |
-| `Terrain`, `Height` | Tile-part | terrein-data |
+| `Terrain`, `Height` | Tile-part (parts-modus) | terrein-data |
+| `TerrainMode`, `Biome` | Chunk-model | `smooth` of `parts` + biome van de chunk |
+| `IsTestNpc` | NPC-model | herkenbare test-NPC (`src/server/Systems/Npc.lua`) |
 
 ---
 
@@ -193,6 +197,19 @@ Huidige score: **98,7%** van de gesimuleerde typefouten wordt correct herkend,
 - level/xp/currency/charges (PlayerState)
 - parkour (sprint, prone, slide, roll, vault, wallrun)
 - `"iq"`-overlay met tags, trail en X-Ray
+
+**Stage 3.7 (deze commit):**
+- Reality Bar staat boven-midden; toast + fuzzy-badge hangen aan het paneel
+- safezone-GUI uit de HUD (op verzoek weg)
+- test-NPC's: knop "NPC +", eigen woorden boven het hoofd, lopen naar je toe,
+  slaan met `npcDamage`/`npcAttackCooldown`, casten soms een woord, ruimen op
+  na `npcLifetime` (max `maxNpcs`)
+- `Config.Testing.unlockAllWords`: Word Level blokkeert niets meer tijdens testen
+- dash = 20 studs in 3 s (`dashDistance`/`dashGlideTime`) met trail + FOV-kick
+- fly gefixt: snelheid loopt naar `flySpeed` met `flyAccel`, geen automatische
+  versnelling meer
+- wereld = echte Roblox Terrain (`terrainMode = "smooth"`), `parts` blijft als
+  fallback
 
 **Volgende stage:**
 - combat-service met echte hitreg + knockback-waarden per wapen

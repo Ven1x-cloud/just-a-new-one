@@ -55,6 +55,63 @@ for required in ("dashCooldown", "dashSpeed", "dashAirBoost"):
     if required not in config:
         failures.append(f"Config.lua mist '{required}'")
 
+# Dash = 20 studs in 3 seconden (glooiend, geen snap) en fly moet begrensd zijn.
+for required in ("dashDistance = 20", "dashGlideTime = 3", "flySpeed = 38", "flyAccel = 8"):
+    if required not in config:
+        failures.append(f"Config.lua mist '{required}' (dash/fly-tuning weg?)")
+for required in ("dashGlideTime", "dashUntil", "flySpeed", "flyAccel", "AssemblyLinearVelocity = current:Lerp"):
+    if required not in parkour:
+        failures.append(f"Parkour.client.lua mist '{required}' (dash-glide of fly-fix weg?)")
+
+# Fly-bug: geen onbegrensde versnelling per frame meer.
+if "12 * multiplier" in parkour:
+    failures.append("Parkour.client.lua duwt de speler nog elke frame naar voren (fly-bug terug)")
+
+# HUD: veilige-zone-badge moet weg zijn, NPC-testknop moet er zijn.
+hud = (SRC / "client" / "Hud.client.lua").read_text(encoding="utf-8")
+if "safeBadge" in hud:
+    failures.append("Hud.client.lua heeft nog een safezone-badge (speler wilde die weg)")
+for required in ("NpcButton", "Debug/SpawnNpc"):
+    if required not in hud:
+        failures.append(f"Hud.client.lua mist '{required}' (NPC-testknop weg?)")
+
+# Reality Bar hoort boven-midden te staan, niet onderaan.
+bar = (SRC / "client" / "RealityBar.client.lua").read_text(encoding="utf-8")
+if "UDim2.new(0.5, 0, 0, 16)" not in bar:
+    failures.append("RealityBar.client.lua staat niet boven-midden")
+if "UDim2.new(0.5, 0, 1, -24)" in bar:
+    failures.append("RealityBar.client.lua hangt nog onderaan")
+
+# NPC-systeem + remote
+if not (SRC / "server" / "Systems" / "Npc.lua").exists():
+    failures.append("src/server/Systems/Npc.lua ontbreekt")
+npc = (SRC / "server" / "Systems" / "Npc.lua").read_text(encoding="utf-8")
+for required in ("Humanoid", "MoveTo", "TakeDamage", "npcAttackRange", "npcLifetime", "maxNpcs"):
+    if required not in npc:
+        failures.append(f"Npc.lua mist '{required}'")
+remotes = (SRC / "shared" / "Remotes.lua").read_text(encoding="utf-8")
+if "Debug/SpawnNpc" not in remotes:
+    failures.append("Remotes.lua mist 'Debug/SpawnNpc'")
+
+# Test-modus: alle woorden vrij.
+if "unlockAllWords = true" not in config:
+    failures.append("Config.lua: Config.Testing.unlockAllWords staat niet aan")
+resolver = (SRC / "shared" / "WordResolver.lua").read_text(encoding="utf-8")
+if "unlockAllWords" not in resolver:
+    failures.append("WordResolver.lua negeert Config.Testing.unlockAllWords")
+
+# Glooiend terrain: FillBlock bij bouwen, ClearRegion bij ontladen.
+terrain_gen = (SRC / "server" / "World" / "TerrainGenerator.lua").read_text(encoding="utf-8")
+streamer = (SRC / "server" / "World" / "ChunkStreamer.lua").read_text(encoding="utf-8")
+for required in ("FillBlock", "terrainMode", "seaLevel"):
+    if required not in terrain_gen:
+        failures.append(f"TerrainGenerator.lua mist '{required}' (smooth terrain weg?)")
+for required in ("ClearRegion", "terrainRegion"):
+    if required not in streamer:
+        failures.append(f"ChunkStreamer.lua mist '{required}' (terrain wordt niet opgeruimd)")
+if 'terrainMode = "smooth"' not in config:
+    failures.append("Config.lua: terrainMode staat niet op \"smooth\"")
+
 if failures:
     print("API-fouten gevonden:")
     for failure in failures:

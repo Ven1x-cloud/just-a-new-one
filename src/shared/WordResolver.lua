@@ -32,6 +32,12 @@ local WordDatabase = import("WordDatabase")
 local Fuzzy = import("Fuzzy")
 local Synonyms = import("Synonyms")
 
+-- Optioneel: Config bepaalt of level-gating tijdelijk uit staat (test-modus).
+local Config
+pcall(function()
+	Config = import("Config")
+end)
+
 local WordResolver = {}
 WordResolver.__index = WordResolver
 
@@ -151,10 +157,15 @@ function WordResolver:resolve(input, ctx)
 	for _, hit in ipairs(results) do
 		local entry = self:get(hit.id)
 		if entry then
+			local locked = entry.level > level
+			-- Tijdens het testen (Config.Testing.unlockAllWords) is alles vrij.
+			if Config and Config.Testing and Config.Testing.unlockAllWords then
+				locked = false
+			end
 			matches[#matches + 1] = {
 				word = entry,
 				score = hit.score,
-				locked = entry.level > level,
+				locked = locked,
 			}
 		end
 	end
@@ -162,8 +173,10 @@ function WordResolver:resolve(input, ctx)
 	local top = matches[1]
 	local autoAccept = (top.score >= Fuzzy.DEFAULTS.autoAccept) or (#matches == 1)
 
+	local testingUnlocked = Config and Config.Testing and Config.Testing.unlockAllWords
+
 	if autoAccept then
-		if top.word.level > level then
+		if top.word.level > level and not testingUnlocked then
 			return {
 				status = "locked",
 				input = raw,

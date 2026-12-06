@@ -24,7 +24,8 @@ local Decor = require(script.Parent.Decor)
 local TerrainGenerator = {}
 TerrainGenerator.__index = TerrainGenerator
 
-local TILES = 8 -- 8x8 blokken per chunk (512 / 8 = 64 studs per blok)
+local TILES = 8
+local BOTTOM_Y = -180 -- onderkant van de wereld: hier begint elke kolom -- 8x8 blokken per chunk (512 / 8 = 64 studs per blok)
 
 local BIOME_RULES = {
 	-- naam, hoogte-factor, amplitude, water?
@@ -95,6 +96,80 @@ function TerrainGenerator:heightAt(worldX, worldZ, biomeIndex)
 	return h
 end
 
+--- Terrain eenmalig mooi instellen (water, geen losse voxel-randjes).
+local function styleTerrain(terrain)
+	if terrain:GetAttribute("RealityStyled") then
+		return
+	end
+	terrain:SetAttribute("RealityStyled", true)
+	terrain.WaterColor = Color3.fromRGB(40, 112, 190)
+	terrain.WaterWaveSize = 0.35
+	terrain.WaterWaveSpeed = 9
+	terrain.WaterReflectance = 0.12
+	terrain.WaterTransparency = 0.22
+	terrain.Decoration = true
+end
+
+--- Vult één chunk met echte Terrain-voxels. Geeft de regio terug (voor ClearRegion).
+function TerrainGenerator:fillTerrain(cx, cz, biomeIndex, biome)
+	local terrain = workspace.Terrain
+	styleTerrain(terrain)
+
+	local size = Config.World.chunkSize
+	local voxel = math.max(4, Config.World.terrainVoxel or 8)
+	local seaLevel = Config.World.seaLevel or 2
+	local columns = math.floor(size / voxel)
+	local originX = cx * size
+	local originZ = cz * size
+	local material = Enum.Material[biome.material] or Enum.Material.Grass
+	local waterMaterial = Enum.Material.Water
+
+	local maxTop = -math.huge
+
+	for ix = 0, columns - 1 do
+		for iz = 0, columns - 1 do
+			local wx = originX + (ix + 0.5) * voxel
+			local wz = originZ + (iz + 0.5) * voxel
+			local h = self:heightAt(wx, wz, biomeIndex)
+
+			if h > BOTTOM_Y then
+				local height = h - BOTTOM_Y
+				terrain:FillBlock(
+					CFrame.new(wx, BOTTOM_Y + height / 2, wz),
+					Vector3.new(voxel, height, voxel),
+					material
+				)
+			end
+
+			-- oceaan: water van de grond tot seaLevel
+			if biomeIndex == 6 and h < seaLevel then
+				local waterHeight = seaLevel - h
+				if waterHeight > 1 then
+					terrain:FillBlock(
+						CFrame.new(wx, h + waterHeight / 2, wz),
+						Vector3.new(voxel, waterHeight, voxel),
+						waterMaterial
+					)
+				end
+			end
+
+			if h > maxTop then
+				maxTop = h
+			end
+		end
+	end
+
+	local top = math.max(maxTop, seaLevel) + 8
+	return {
+		minX = originX,
+		minY = BOTTOM_Y - 8,
+		minZ = originZ,
+		maxX = originX + size,
+		maxY = top,
+		maxZ = originZ + size,
+	}
+end
+
 local function makePart(parent, name, size, cframe, color, material)
 	local part = Instance.new("Part")
 	part.Name = name
@@ -121,6 +196,15 @@ function TerrainGenerator:build(cx, cz, parent)
 	model:SetAttribute("Biome", biome.name)
 	model:SetAttribute("ServerSeed", self.seed)
 	model.Parent = parent
+
+	if (Config.World.terrainMode or "parts") == "smooth" then
+		model:SetAttribute("TerrainMode", "smooth")
+		local region = self:fillTerrain(cx, cz, biomeIndex, biome)
+		Decor.populate(self, model, cx, cz, biomeIndex)
+		return model, region
+	end
+
+	model:SetAttribute("TerrainMode", "parts")
 
 	local size = Config.World.chunkSize
 	local tile = size / TILES

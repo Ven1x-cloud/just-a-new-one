@@ -40,6 +40,25 @@ Config.World = {
 	worldLimit = 10000000000000000, -- 10 quadriljoen studs (Virtual Sector Coordinates)
 	edgeStitch = 64, -- studs overlap voor naadloze chunk-randen
 	spawnSafezoneRadius = 50, -- studs, onverwoestbaar, 0 schade
+
+	-- Terrein: "smooth" = echte Roblox Terrain (glooiende voxels),
+	-- "parts" = de oude blokken (fallback / vergelijken).
+	terrainMode = "smooth",
+	terrainVoxel = 16, -- kolombreedte in studs (kleiner = fijner maar trager)
+	seaLevel = 2, -- studs: hieronder vult Terrain water in de oceaan-biome
+}
+
+-- Tijdens ontwikkelen: levels uit, testknoppen aan.
+Config.Testing = {
+	unlockAllWords = true, -- ieder woord werkt, ongeacht Word Level
+	spawnNpcButton = true, -- knop "NPC" in de HUD
+	maxNpcs = 3,
+	npcHealth = 120,
+	npcDamage = 8,
+	npcAttackRange = 9,
+	npcAttackCooldown = 1.2,
+	npcLifetime = 240, -- seconden; daarna ruimt de server hem op
+	npcWords = 3, -- aantal random woorden dat een NPC kent
 }
 
 -- === Laadscherm =============================================================
@@ -123,9 +142,13 @@ Config.Movement = {
 	jumpBonus = 2, -- "fly"
 	dashJumpMultiplier = 6, -- "fly" jump-dash
 	dashCooldown = 1.1, -- seconden tussen twee dashes (Q of dubbel-W)
-	dashSpeed = 1.45, -- snelheidsfactor van een dash
+	dashSpeed = 1.45, -- (oud) snelheidsfactor, nu vervangen door afstand/tijd
 	dashAirBoost = 1.8, -- extra boost in de lucht / met "fly"
-	dashDuration = 0.4, -- hoe lang de dash-boost voelt
+	dashDuration = 0.4, -- (oud) korte burst
+	dashDistance = 20, -- studs die een dash je vooruit brengt
+	dashGlideTime = 3, -- seconden waarin die 20 studs verdeeld worden (glooiend)
+	flySpeed = 38, -- topsnelheid met "fly" (was: oneindig versnellen)
+	flyAccel = 8, -- hoe snel je die snelheid haalt
 	wallRunGripBonus = 1.35, -- "grip" / "robotarms"
 }
 

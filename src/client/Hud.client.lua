@@ -109,25 +109,6 @@ worldText.TextColor3 = UI.textDim
 worldText.Text = "Sector 0,0"
 worldText.Parent = worldPanel
 
--- safezone badge
-local safeBadge = Instance.new("TextLabel")
-safeBadge.Name = "SafeZone"
-safeBadge.AnchorPoint = Vector2.new(0.5, 0)
-safeBadge.Position = UDim2.new(0.5, 0, 0, 16)
-safeBadge.Size = UDim2.fromOffset(180, 30)
-safeBadge.BackgroundColor3 = Color3.fromRGB(120, 80, 255)
-safeBadge.BackgroundTransparency = 0.35
-safeBadge.Font = UI.fontBold
-safeBadge.TextSize = 14
-safeBadge.TextColor3 = Color3.fromRGB(230, 220, 255)
-safeBadge.Text = "SAFEZONE · 0 schade"
-safeBadge.Visible = false
-safeBadge.Parent = gui
-
-local safeCorner = Instance.new("UICorner")
-safeCorner.CornerRadius = UDim.new(0, 8)
-safeCorner.Parent = safeBadge
-
 -- buff-chips
 local buffFrame = Instance.new("Frame")
 buffFrame.Name = "Buffs"
@@ -198,9 +179,6 @@ RunService.Heartbeat:Connect(function(dt)
 
 	if hrp then
 		local position = hrp.Position
-		local inZone = (Vector2.new(position.X, position.Z)).Magnitude <= (seedInfo.safezone or 50)
-		safeBadge.Visible = inZone
-
 		if lastBuffCheck > 1 then
 			local sectorX = math.floor(position.X / 1000000)
 			local sectorZ = math.floor(position.Z / 1000000)
@@ -272,6 +250,47 @@ end)
 
 shopButton.MouseLeave:Connect(function()
 	TweenService:Create(shopButton, TweenInfo.new(0.2), { BackgroundTransparency = 0.16 }):Play()
+end)
+
+-- testknop: spawnt een NPC met een paar random woorden (alleen voor testen)
+local spawnNpcEvent = Remotes.get("RemoteEvent", "Debug/SpawnNpc")
+
+local npcButton = Instance.new("TextButton")
+npcButton.Name = "NpcButton"
+npcButton.AnchorPoint = Vector2.new(1, 0)
+npcButton.Position = UDim2.new(1, -16, 0, 70)
+npcButton.Size = UDim2.fromOffset(136, 38)
+npcButton.BackgroundColor3 = UI.frost
+npcButton.BackgroundTransparency = 0.16
+npcButton.BorderSizePixel = 0
+npcButton.AutoButtonColor = false
+npcButton.Font = UI.fontBold
+npcButton.TextSize = 14
+npcButton.TextColor3 = UI.ink
+npcButton.Text = "NPC   +"
+npcButton.Parent = gui
+
+local npcCorner = Instance.new("UICorner")
+npcCorner.CornerRadius = UDim.new(0, 12)
+npcCorner.Parent = npcButton
+
+local npcStroke = Instance.new("UIStroke")
+npcStroke.Color = UI.strokeWhite
+npcStroke.Thickness = 2
+npcStroke.Transparency = 0.08
+npcStroke.Parent = npcButton
+
+npcButton.MouseButton1Click:Connect(function()
+	if spawnNpcEvent then
+		spawnNpcEvent:FireServer()
+		print("[Test] NPC-spawn aangevraagd")
+		npcButton.Text = "NPC   …"
+		task.delay(0.8, function()
+			npcButton.Text = "NPC   +"
+		end)
+	else
+		warn("[Test] Debug/SpawnNpc remote niet gevonden")
+	end
 end)
 
 shopButton.MouseButton1Click:Connect(function()

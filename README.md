@@ -45,12 +45,29 @@ Stage 2/3: het systeem werkt, de content is compleet, de art is nog placeholder.
 | Sprint | **Shift** (ingedrukt houden) |
 | Liggen / kruipen | **C** |
 | Slide | **Shift + C** |
-| **Dash** | **Q** (of dubbel **W**) — ook in de lucht en met "fly" |
+| **Dash** | **Q** (of dubbel **W**) — 20 studs in 3 s, met trail; ook in de lucht en met "fly" |
 | Vault | dash + **Space** |
 | Wallrun | dash + **A/D** + **Space** |
 
-De dash-voelbaarheid stel je in met `Config.Movement.dashSpeed` (1.45),
-`dashAirBoost` (1.8) en `dashCooldown` (1.1 s).
+De dash stel je in met `Config.Movement.dashDistance` (20 studs),
+`dashGlideTime` (3 s) en `dashCooldown` (1.1 s): je glijdt gelijkmatig vooruit
+in plaats van te "snappen". Vliegen gebruikt `flySpeed` (38) en `flyAccel` (8),
+zodat je niet meer automatisch naar voren schiet.
+
+## Testen zonder levels
+
+In `Config.Testing` staat het testgereedschap:
+
+| Instelling | Wat het doet |
+|---|---|
+| `unlockAllWords = true` | ieder woord werkt, ongeacht Word Level |
+| `spawnNpcButton = true` | knop **NPC +** rechtsboven: spawnt een NPC met 3 random woorden |
+| `maxNpcs`, `npcLifetime` | hoeveel NPC's tegelijk / hoe lang ze blijven |
+| `npcDamage`, `npcAttackRange`, `npcAttackCooldown`, `npcHealth` | gevechtsgedrag |
+
+De wereld is echt Roblox **Terrain** (`Config.World.terrainMode = "smooth"`):
+glooiende heuvels, water in de oceaan-biome. Zet je hem op `"parts"`, dan
+krijg je de oude blokkenwereld terug.
 
 ## Thumbnail op het laadscherm zetten (2 minuten, geen code)
 
@@ -83,7 +100,7 @@ Zie je een leeg vlak, dan heb je waarschijnlijk de **Decal**-ID en niet de
 ### Zonder terminal — 3 routes
 
 **Route 1 (gegarandeerd):** download `place/Reality10001.rbxlx`, dubbelklik,
-druk op **Play**. Alle 33 scripts zitten er al in.
+druk op **Play**. Alle 34 scripts zitten er al in.
 
 **Route 2 (eigen place):** kopieer `plugin/CommandBarSync.lua` in
 **View → Command Bar** en druk Enter. Haalt de code van GitHub.
