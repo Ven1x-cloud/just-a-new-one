@@ -199,6 +199,7 @@ Config.Loading = {
 		&quot;apocalypse heeft een bereik van 0,5 tot 5 chunks.&quot;,
 		&quot;base domain expansion: breek de 4 cores zodra de eigenaar dood is.&quot;,
 		&quot;Shift = sprint, C = liggen, Shift+C = slide, Shift+2xW = roll.&quot;,
+		&quot;Q = dash (ook in de lucht en met fly). Dubbel-W werkt ook.&quot;,
 		&quot;iq / hack / cheat geven een blauwe tactische HUD.&quot;,
 		&quot;Elke server heeft een eigen seed. Dezelfde chunk komt altijd terug.&quot;,
 	},
@@ -256,6 +257,10 @@ Config.Movement = {
 	airSpeedMultiplier = 3, -- &quot;fly&quot;
 	jumpBonus = 2, -- &quot;fly&quot;
 	dashJumpMultiplier = 6, -- &quot;fly&quot; jump-dash
+	dashCooldown = 1.1, -- seconden tussen twee dashes (Q of dubbel-W)
+	dashSpeed = 1.45, -- snelheidsfactor van een dash
+	dashAirBoost = 1.8, -- extra boost in de lucht / met &quot;fly&quot;
+	dashDuration = 0.4, -- hoe lang de dash-boost voelt
 	wallRunGripBonus = 1.35, -- &quot;grip&quot; / &quot;robotarms&quot;
 }
 
@@ -293,7 +298,6 @@ Config.UI = {
 	inkSoft = Color3.fromRGB(92, 96, 106),
 	chargeDot = Color3.fromRGB(124, 18, 24),
 	chargeDotEmpty = Color3.fromRGB(58, 24, 26),
-	keyboard = true, -- mini-toetsenbord dat oplicht tijdens typen
 }
 
 return Config
@@ -16023,7 +16027,7 @@ setProgress(0, &quot;verbinden met server…&quot;, 7)
 	  Shift               sprint (1.6x)
 	  C (ingedrukt)       prone: laag hitbox, kruipen door gaten, valt niet van randen
 	  Shift + C           slide (1.25x + lage hitbox)
-	  Shift + 2x W        roll-dash (1.45x, laag)
+	  Q (of 2x W)         dash — werkt ook in de lucht en met &quot;fly&quot;
 	  dash + Space        vault: landing op snelheid, daarna slide
 	  dash + A/D + Space  wallrun, verlengbaar met &quot;grip&quot;/&quot;robotarms&quot;
 
@@ -16048,6 +16052,7 @@ local lastWTap = 0
 local wallrunUntil = 0
 local slideUntil = 0
 local wasDashing = false
+local dashUntil = 0
 
 local function humanoid()
 	local character = player.Character
@@ -16080,6 +16085,42 @@ local function setMode(newMode)
 	end
 end
 
+--- Dash: een korte burst vooruit. Werkt op de grond, in de lucht en met &quot;fly&quot;.
+local function dash()
+	local now = os.clock()
+	if now &lt; dashUntil then
+		return
+	end
+
+	local hum, character = humanoid()
+	local hrp = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
+	if not (hrp and hum) then
+		return
+	end
+
+	dashUntil = now + (M.dashCooldown or 1.1)
+
+	local flying = player:GetAttribute(&quot;Flying&quot;) == true or hum:GetState() == Enum.HumanoidStateType.Freefall
+	local boost = M.walkSpeed * (M.dashSpeed or M.rollBoost) * (flying and (M.dashAirBoost or 1) or 1)
+	local look = hrp.CFrame.LookVector
+	local up = flying and look.Y * boost or math.max(hrp.AssemblyLinearVelocity.Y, 0)
+	hrp.AssemblyLinearVelocity = Vector3.new(look.X * boost, up, look.Z * boost)
+
+	if not flying then
+		hum.HipHeight = 0.9
+	end
+
+	wasDashing = true
+	player:SetAttribute(&quot;Dashing&quot;, true)
+	task.delay(M.dashDuration or 0.4, function()
+		wasDashing = false
+		player:SetAttribute(&quot;Dashing&quot;, false)
+		if mode == &quot;normal&quot; then
+			setMode(&quot;normal&quot;)
+		end
+	end)
+end
+
 local function airSpeed()
 	local character = player.Character
 	local hrp = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
@@ -16096,6 +16137,10 @@ UserInputService.InputBegan:Connect(function(inputObject, processed)
 		return
 	end
 	local key = inputObject.KeyCode
+	if key == Enum.KeyCode.Q then
+		dash()
+		return
+	end
 	if key == Enum.KeyCode.LeftShift then
 		if mode == &quot;prone&quot; then
 			setMode(&quot;slide&quot;)
@@ -16127,20 +16172,8 @@ UserInputService.InputBegan:Connect(function(inputObject, processed)
 	elseif key == Enum.KeyCode.W then
 		local now = os.clock()
 		if now - lastWTap &lt; 0.3 then
-			-- dubbele W = roll-dash
-			local hum, character = humanoid()
-			local hrp = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
-			if hrp and hum then
-				hrp.AssemblyLinearVelocity = hrp.CFrame.LookVector * (M.walkSpeed * M.rollBoost)
-				hum.HipHeight = 0.9
-				wasDashing = true
-				task.delay(0.45, function()
-					wasDashing = false
-					if mode == &quot;normal&quot; then
-						setMode(&quot;normal&quot;)
-					end
-				end)
-			end
+			-- dubbele W = zelfde dash als Q
+			dash()
 		end
 		lastWTap = now
 	end
@@ -16201,7 +16234,7 @@ end)
 	dubbelzinnig, krijg je een keuzemenu (dat is de typo-tolerantie, geen hint).
 
 	  Interface-namen (blijven gelijk, zie docs/PROJECT_MAP.md):
-	    RealityBarGui.Panel.Input, .Charges.Pip1..3, .Keyboard, .Hints, .Toast
+	    RealityBarGui.Panel.Input, .Charges.Pip1..3, .Hints, .Toast
 ]]
 
 local Players = game:GetService(&quot;Players&quot;)
@@ -16227,10 +16260,7 @@ local announceEvent = Remotes.get(&quot;RemoteEvent&quot;, &quot;Effects/Announc
 local UI = Config.UI
 
 local PANEL_WIDTH = 540
-local PANEL_HEIGHT = 224
-local KEY_SIZE = 20
-local KEY_GAP = 4
-local KEY_STEP = KEY_SIZE + KEY_GAP
+local PANEL_HEIGHT = 150
 
 -- === GUI bouwen ============================================================
 local gui = Instance.new(&quot;ScreenGui&quot;)
@@ -16297,7 +16327,7 @@ header.Font = UI.mono
 header.TextSize = 11
 header.TextColor3 = UI.inkSoft
 header.TextXAlignment = Enum.TextXAlignment.Left
-header.Text = &quot;REALITY BAR   ·   typ zelf een woord&quot;
+header.Text = &quot;REALITY BAR   ·   typ zelf een woord   ·   Q = dash&quot;
 header.ZIndex = 3
 header.Parent = panel
 
@@ -16398,99 +16428,10 @@ cooldownLabel.Text = &quot;&quot;
 cooldownLabel.ZIndex = 3
 cooldownLabel.Parent = panel
 
--- === mini-toetsenbord ======================================================
-local keyboard = Instance.new(&quot;Frame&quot;)
-keyboard.Name = &quot;Keyboard&quot;
-keyboard.Position = UDim2.fromOffset(20, 126)
-keyboard.Size = UDim2.fromOffset(PANEL_WIDTH - 40, 70)
-keyboard.BackgroundTransparency = 1
-keyboard.ZIndex = 3
-keyboard.Parent = panel
-
-local keyFrames = {}
-local keyLabels = {}
-
-local function makeKey(letter, x, y, width)
-	local key = Instance.new(&quot;Frame&quot;)
-	key.Name = &quot;Key_&quot; .. letter
-	key.Position = UDim2.fromOffset(x, y)
-	key.Size = UDim2.fromOffset(width or KEY_SIZE, KEY_SIZE)
-	key.BackgroundColor3 = UI.ink
-	key.BackgroundTransparency = 0.62
-	key.BorderSizePixel = 0
-	key.ZIndex = 3
-	key.Parent = keyboard
-
-	local keyCorner = Instance.new(&quot;UICorner&quot;)
-	keyCorner.CornerRadius = UDim.new(0, 5)
-	keyCorner.Parent = key
-
-	local label = Instance.new(&quot;TextLabel&quot;)
-	label.Name = &quot;Label&quot;
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = UI.fontBold
-	label.TextSize = 11
-	label.TextColor3 = Color3.fromRGB(245, 246, 250)
-	label.Text = letter
-	label.ZIndex = 4
-	label.Parent = key
-
-	keyFrames[letter] = key
-	keyLabels[letter] = label
-	return key
-end
-
-local ROW1 = &quot;QWERTYUIOP&quot;
-local ROW2 = &quot;ASDFGHJKL&quot;
-local ROW3 = &quot;ZXCVBNM&quot;
-
-for index = 1, #ROW1 do
-	makeKey(ROW1:sub(index, index), (index - 1) * KEY_STEP, 0)
-end
-for index = 1, #ROW2 do
-	makeKey(ROW2:sub(index, index), (index - 1) * KEY_STEP + 12, KEY_STEP)
-end
-for index = 1, #ROW3 do
-	makeKey(ROW3:sub(index, index), (index - 1) * KEY_STEP + 30, KEY_STEP * 2)
-end
-
-local backspaceKey = makeKey(&quot;⌫&quot;, 30 + #ROW3 * KEY_STEP, KEY_STEP * 2, 30)
-local enterKey = makeKey(&quot;⏎&quot;, 30 + #ROW3 * KEY_STEP + 34, KEY_STEP * 2, 44)
-
-local function flashKey(name)
-	local key = keyFrames[name]
-	if not key then
-		return
-	end
-	local label = keyLabels[name]
-	key.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	key.BackgroundTransparency = 0
-	if label then
-		label.TextColor3 = UI.ink
-	end
-	task.delay(0.09, function()
-		if not key.Parent then
-			return
-		end
-		TweenService:Create(key, TweenInfo.new(0.26, Enum.EasingStyle.Quad), {
-			BackgroundTransparency = 0.62,
-		}):Play()
-		TweenService:Create(key, TweenInfo.new(0.26), {
-			BackgroundColor3 = UI.ink,
-		}):Play()
-		if label then
-			TweenService:Create(label, TweenInfo.new(0.26), {
-				TextColor3 = Color3.fromRGB(245, 246, 250),
-			}):Play()
-		end
-	end)
-end
-
 -- hints (alleen ná een cast, nooit tijdens het typen)
 local hints = Instance.new(&quot;Frame&quot;)
 hints.Name = &quot;Hints&quot;
-hints.Position = UDim2.fromOffset(20, 204)
+hints.Position = UDim2.fromOffset(20, 130)
 hints.Size = UDim2.new(1, -40, 0, 0)
 hints.BackgroundTransparency = 1
 hints.ClipsDescendants = true
@@ -16506,7 +16447,7 @@ hintsLayout.Parent = hints
 local toast = Instance.new(&quot;TextLabel&quot;)
 toast.Name = &quot;Toast&quot;
 toast.AnchorPoint = Vector2.new(0.5, 1)
-toast.Position = UDim2.new(0.5, 0, 1, -252)
+toast.Position = UDim2.new(0.5, 0, 1, -178)
 toast.Size = UDim2.fromOffset(PANEL_WIDTH, 32)
 toast.BackgroundColor3 = UI.frost
 toast.BackgroundTransparency = 1
@@ -16532,7 +16473,7 @@ toastStroke.Parent = toast
 local fuzzyBadge = Instance.new(&quot;TextLabel&quot;)
 fuzzyBadge.Name = &quot;FuzzyBadge&quot;
 fuzzyBadge.AnchorPoint = Vector2.new(0.5, 1)
-fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -290)
+fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -216)
 fuzzyBadge.Size = UDim2.fromOffset(320, 24)
 fuzzyBadge.BackgroundColor3 = UI.frost
 fuzzyBadge.BackgroundTransparency = 1
@@ -16548,10 +16489,6 @@ fuzzyCorner.CornerRadius = UDim.new(0, 7)
 fuzzyCorner.Parent = fuzzyBadge
 
 -- === staat ================================================================
--- typing-detectie (gebruikt door de remote-handler én het toetsenbord)
-local lastText = &quot;&quot;
-local suppressFlash = false
-
 local state = {
 	charges = Config.RealityBar.maxCharges,
 	maxCharges = Config.RealityBar.maxCharges,
@@ -16600,8 +16537,8 @@ local function clearHints()
 	hints.Size = UDim2.new(1, -40, 0, 0)
 	panel.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT)
 	shadow.Size = UDim2.fromOffset(PANEL_WIDTH + 8, PANEL_HEIGHT)
-	toast.Position = UDim2.new(0.5, 0, 1, -252)
-	fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -290)
+	toast.Position = UDim2.new(0.5, 0, 1, -178)
+	fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -216)
 end
 
 local function choose(index)
@@ -16615,7 +16552,6 @@ local function choose(index)
 	end
 	input.Text = suggestion.slug
 	state.selected = index
-	flashKey(&quot;⏎&quot;)
 	if castEvent then
 		castEvent:FireServer(suggestion.slug)
 	end
@@ -16673,10 +16609,7 @@ if resultEvent then
 			state.cooldown = Config.RealityBar.chargeRegen
 			refreshCharges()
 			clearHints()
-			suppressFlash = true
 			input.Text = &quot;&quot;
-			suppressFlash = false
-			lastText = &quot;&quot;
 
 			local word = payload.word or {}
 			setToast(string.format(&quot;«%s»  %s&quot;, word.slug or &quot;?&quot;, word.persona or &quot;&quot;), UI.ink, 2.5)
@@ -16731,23 +16664,6 @@ if announceEvent then
 	end)
 end
 
--- === toetsenbord-animatie =================================================
-input:GetPropertyChangedSignal(&quot;Text&quot;):Connect(function()
-	if suppressFlash then
-		return
-	end
-	local text = input.Text
-	if #text &gt; #lastText then
-		local added = text:sub(#lastText + 1, #text)
-		for char in string.gmatch(added, &quot;%a&quot;) do
-			flashKey(string.upper(char))
-		end
-	elseif #text &lt; #lastText then
-		flashKey(&quot;⌫&quot;)
-	end
-	lastText = text
-end)
-
 input.Focused:Connect(function()
 	TweenService:Create(inputStroke, TweenInfo.new(0.2), { Transparency = 0 }):Play()
 	TweenService:Create(stroke, TweenInfo.new(0.2), { Transparency = 0 }):Play()
@@ -16757,8 +16673,7 @@ input.FocusLost:Connect(function(enterPressed)
 	TweenService:Create(inputStroke, TweenInfo.new(0.2), { Transparency = 0.15 }):Play()
 	TweenService:Create(stroke, TweenInfo.new(0.2), { Transparency = 0.05 }):Play()
 	if enterPressed then
-		flashKey(&quot;⏎&quot;)
-		local text = input.Text
+			local text = input.Text
 		if text ~= &quot;&quot; and castEvent then
 			castEvent:FireServer(text)
 			state.resultLock = os.clock() + Config.RealityBar.castLockout

@@ -43,9 +43,6 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | `RealityBarGui.Panel.Charges` | `Frame` | idem | 3 pips + cooldown-tekst |
 | `RealityBarGui.Panel.Charges.Pip1..3` | `Frame` (rond) | idem | Donkerrode charge-stip |
 | `RealityBarGui.Panel.Charges.Cooldown` | `TextLabel` | idem | Timer onder de stippen: "volgende charge over 12.4s" |
-| `RealityBarGui.Panel.Keyboard` | `Frame` | idem | Mini-toetsenbord (QWERTY), licht op tijdens typen |
-| `RealityBarGui.Panel.Keyboard.Key_<letter>` | `Frame` + `TextLabel` | idem | Eén toets |
-| `RealityBarGui.Panel.Keyboard.Key_⌫` / `Key_⏎` | `Frame` | idem | Backspace / Enter |
 | `HudGui.ShopButton` | `TextButton` | `src/client/Hud.client.lua` | Winkelknop rechtsboven (inhoud = stage 4) |
 | `HudGui.ShopButton.Dot` | `Frame` | idem | Donkerrood indicator-stipje |
 | `RealityBarGui.Panel.Input` | `TextBox` | idem | Hier typ je het woord |
@@ -135,6 +132,7 @@ De server is de baas; de client leest alleen. Deze attributen zijn de "API":
 | `BuffElement`, `BuffSpeed`, `BuffDamage`, `BuffDefense`, `BuffRegen` | Player | buffs |
 | `GripStrength`, `GripHoldTime`, `WallRunGrip` | Player | `"superstrengt"`, `"grip"` |
 | `ParkourMode` | Player | `normal` / `sprint` / `prone` / `slide` |
+| `Dashing` | Player | `true` zolang een dash (Q / dubbel-W) loopt |
 | `Sway`, `SwayX`, `SwayY`, `SwayZ`, `SwayHeight`, `SwayPhase`, `SwayAmount`, `SwayYaw` | Gras / Stam / Tak / Blad | draaipunt + fase voor `Wind.client.lua` |
 | `LoadingImageId` | ReplicatedStorage (Attribute of StringValue) | thumbnail-ID; leeg = sterrenachtergrond |
 | `InSafeZone` | Character | 0 schade in de 50-stud zone |

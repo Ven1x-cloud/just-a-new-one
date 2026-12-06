@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "generated": "tools/gen_manifest.py",
   "fileCount": 33,
-  "totalLines": 16711,
+  "totalLines": 16626,
   "files": [
     {
       "path": "src/client/Boot.client.lua",
@@ -31,15 +31,15 @@
     },
     {
       "path": "src/client/Parkour.client.lua",
-      "bytes": 4893,
-      "lines": 165,
-      "sha1": "3d96b177b49e"
+      "bytes": 5646,
+      "lines": 194,
+      "sha1": "18c62ba01528"
     },
     {
       "path": "src/client/RealityBar.client.lua",
-      "bytes": 18578,
-      "lines": 611,
-      "sha1": "4a49867322c5"
+      "bytes": 15474,
+      "lines": 493,
+      "sha1": "86656bbebaa3"
     },
     {
       "path": "src/client/Wind.client.lua",
@@ -169,9 +169,9 @@
     },
     {
       "path": "src/shared/Config.lua",
-      "bytes": 6425,
-      "lines": 165,
-      "sha1": "d99a0a40a4f5"
+      "bytes": 6657,
+      "lines": 169,
+      "sha1": "48b60f870115"
     },
     {
       "path": "src/shared/Fuzzy.lua",

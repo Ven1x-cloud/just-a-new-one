@@ -45,6 +45,16 @@ for required in ("destroyNow", "fadeOutAndDestroy", "task.delay"):
 if "function fade(" not in loading:
     failures.append("LoadingScreen.client.lua mist de fade()-helper met eigenschap-filter")
 
+# Dash moet bestaan en op Q + dubbel-W zitten (speler vroeg hier expliciet om).
+parkour = (SRC / "client" / "Parkour.client.lua").read_text(encoding="utf-8")
+config = (SRC / "shared" / "Config.lua").read_text(encoding="utf-8")
+for required in ("Enum.KeyCode.Q", "local function dash()"):
+    if required not in parkour:
+        failures.append(f"Parkour.client.lua mist '{required}' (dash weggevallen?)")
+for required in ("dashCooldown", "dashSpeed", "dashAirBoost"):
+    if required not in config:
+        failures.append(f"Config.lua mist '{required}'")
+
 if failures:
     print("API-fouten gevonden:")
     for failure in failures:

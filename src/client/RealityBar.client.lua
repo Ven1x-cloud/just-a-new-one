@@ -13,7 +13,7 @@
 	dubbelzinnig, krijg je een keuzemenu (dat is de typo-tolerantie, geen hint).
 
 	  Interface-namen (blijven gelijk, zie docs/PROJECT_MAP.md):
-	    RealityBarGui.Panel.Input, .Charges.Pip1..3, .Keyboard, .Hints, .Toast
+	    RealityBarGui.Panel.Input, .Charges.Pip1..3, .Hints, .Toast
 ]]
 
 local Players = game:GetService("Players")
@@ -39,10 +39,7 @@ local announceEvent = Remotes.get("RemoteEvent", "Effects/Announce")
 local UI = Config.UI
 
 local PANEL_WIDTH = 540
-local PANEL_HEIGHT = 224
-local KEY_SIZE = 20
-local KEY_GAP = 4
-local KEY_STEP = KEY_SIZE + KEY_GAP
+local PANEL_HEIGHT = 150
 
 -- === GUI bouwen ============================================================
 local gui = Instance.new("ScreenGui")
@@ -109,7 +106,7 @@ header.Font = UI.mono
 header.TextSize = 11
 header.TextColor3 = UI.inkSoft
 header.TextXAlignment = Enum.TextXAlignment.Left
-header.Text = "REALITY BAR   ·   typ zelf een woord"
+header.Text = "REALITY BAR   ·   typ zelf een woord   ·   Q = dash"
 header.ZIndex = 3
 header.Parent = panel
 
@@ -210,99 +207,10 @@ cooldownLabel.Text = ""
 cooldownLabel.ZIndex = 3
 cooldownLabel.Parent = panel
 
--- === mini-toetsenbord ======================================================
-local keyboard = Instance.new("Frame")
-keyboard.Name = "Keyboard"
-keyboard.Position = UDim2.fromOffset(20, 126)
-keyboard.Size = UDim2.fromOffset(PANEL_WIDTH - 40, 70)
-keyboard.BackgroundTransparency = 1
-keyboard.ZIndex = 3
-keyboard.Parent = panel
-
-local keyFrames = {}
-local keyLabels = {}
-
-local function makeKey(letter, x, y, width)
-	local key = Instance.new("Frame")
-	key.Name = "Key_" .. letter
-	key.Position = UDim2.fromOffset(x, y)
-	key.Size = UDim2.fromOffset(width or KEY_SIZE, KEY_SIZE)
-	key.BackgroundColor3 = UI.ink
-	key.BackgroundTransparency = 0.62
-	key.BorderSizePixel = 0
-	key.ZIndex = 3
-	key.Parent = keyboard
-
-	local keyCorner = Instance.new("UICorner")
-	keyCorner.CornerRadius = UDim.new(0, 5)
-	keyCorner.Parent = key
-
-	local label = Instance.new("TextLabel")
-	label.Name = "Label"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = UI.fontBold
-	label.TextSize = 11
-	label.TextColor3 = Color3.fromRGB(245, 246, 250)
-	label.Text = letter
-	label.ZIndex = 4
-	label.Parent = key
-
-	keyFrames[letter] = key
-	keyLabels[letter] = label
-	return key
-end
-
-local ROW1 = "QWERTYUIOP"
-local ROW2 = "ASDFGHJKL"
-local ROW3 = "ZXCVBNM"
-
-for index = 1, #ROW1 do
-	makeKey(ROW1:sub(index, index), (index - 1) * KEY_STEP, 0)
-end
-for index = 1, #ROW2 do
-	makeKey(ROW2:sub(index, index), (index - 1) * KEY_STEP + 12, KEY_STEP)
-end
-for index = 1, #ROW3 do
-	makeKey(ROW3:sub(index, index), (index - 1) * KEY_STEP + 30, KEY_STEP * 2)
-end
-
-local backspaceKey = makeKey("⌫", 30 + #ROW3 * KEY_STEP, KEY_STEP * 2, 30)
-local enterKey = makeKey("⏎", 30 + #ROW3 * KEY_STEP + 34, KEY_STEP * 2, 44)
-
-local function flashKey(name)
-	local key = keyFrames[name]
-	if not key then
-		return
-	end
-	local label = keyLabels[name]
-	key.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	key.BackgroundTransparency = 0
-	if label then
-		label.TextColor3 = UI.ink
-	end
-	task.delay(0.09, function()
-		if not key.Parent then
-			return
-		end
-		TweenService:Create(key, TweenInfo.new(0.26, Enum.EasingStyle.Quad), {
-			BackgroundTransparency = 0.62,
-		}):Play()
-		TweenService:Create(key, TweenInfo.new(0.26), {
-			BackgroundColor3 = UI.ink,
-		}):Play()
-		if label then
-			TweenService:Create(label, TweenInfo.new(0.26), {
-				TextColor3 = Color3.fromRGB(245, 246, 250),
-			}):Play()
-		end
-	end)
-end
-
 -- hints (alleen ná een cast, nooit tijdens het typen)
 local hints = Instance.new("Frame")
 hints.Name = "Hints"
-hints.Position = UDim2.fromOffset(20, 204)
+hints.Position = UDim2.fromOffset(20, 130)
 hints.Size = UDim2.new(1, -40, 0, 0)
 hints.BackgroundTransparency = 1
 hints.ClipsDescendants = true
@@ -318,7 +226,7 @@ hintsLayout.Parent = hints
 local toast = Instance.new("TextLabel")
 toast.Name = "Toast"
 toast.AnchorPoint = Vector2.new(0.5, 1)
-toast.Position = UDim2.new(0.5, 0, 1, -252)
+toast.Position = UDim2.new(0.5, 0, 1, -178)
 toast.Size = UDim2.fromOffset(PANEL_WIDTH, 32)
 toast.BackgroundColor3 = UI.frost
 toast.BackgroundTransparency = 1
@@ -344,7 +252,7 @@ toastStroke.Parent = toast
 local fuzzyBadge = Instance.new("TextLabel")
 fuzzyBadge.Name = "FuzzyBadge"
 fuzzyBadge.AnchorPoint = Vector2.new(0.5, 1)
-fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -290)
+fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -216)
 fuzzyBadge.Size = UDim2.fromOffset(320, 24)
 fuzzyBadge.BackgroundColor3 = UI.frost
 fuzzyBadge.BackgroundTransparency = 1
@@ -360,10 +268,6 @@ fuzzyCorner.CornerRadius = UDim.new(0, 7)
 fuzzyCorner.Parent = fuzzyBadge
 
 -- === staat ================================================================
--- typing-detectie (gebruikt door de remote-handler én het toetsenbord)
-local lastText = ""
-local suppressFlash = false
-
 local state = {
 	charges = Config.RealityBar.maxCharges,
 	maxCharges = Config.RealityBar.maxCharges,
@@ -412,8 +316,8 @@ local function clearHints()
 	hints.Size = UDim2.new(1, -40, 0, 0)
 	panel.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT)
 	shadow.Size = UDim2.fromOffset(PANEL_WIDTH + 8, PANEL_HEIGHT)
-	toast.Position = UDim2.new(0.5, 0, 1, -252)
-	fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -290)
+	toast.Position = UDim2.new(0.5, 0, 1, -178)
+	fuzzyBadge.Position = UDim2.new(0.5, 0, 1, -216)
 end
 
 local function choose(index)
@@ -427,7 +331,6 @@ local function choose(index)
 	end
 	input.Text = suggestion.slug
 	state.selected = index
-	flashKey("⏎")
 	if castEvent then
 		castEvent:FireServer(suggestion.slug)
 	end
@@ -485,10 +388,7 @@ if resultEvent then
 			state.cooldown = Config.RealityBar.chargeRegen
 			refreshCharges()
 			clearHints()
-			suppressFlash = true
 			input.Text = ""
-			suppressFlash = false
-			lastText = ""
 
 			local word = payload.word or {}
 			setToast(string.format("«%s»  %s", word.slug or "?", word.persona or ""), UI.ink, 2.5)
@@ -543,23 +443,6 @@ if announceEvent then
 	end)
 end
 
--- === toetsenbord-animatie =================================================
-input:GetPropertyChangedSignal("Text"):Connect(function()
-	if suppressFlash then
-		return
-	end
-	local text = input.Text
-	if #text > #lastText then
-		local added = text:sub(#lastText + 1, #text)
-		for char in string.gmatch(added, "%a") do
-			flashKey(string.upper(char))
-		end
-	elseif #text < #lastText then
-		flashKey("⌫")
-	end
-	lastText = text
-end)
-
 input.Focused:Connect(function()
 	TweenService:Create(inputStroke, TweenInfo.new(0.2), { Transparency = 0 }):Play()
 	TweenService:Create(stroke, TweenInfo.new(0.2), { Transparency = 0 }):Play()
@@ -569,8 +452,7 @@ input.FocusLost:Connect(function(enterPressed)
 	TweenService:Create(inputStroke, TweenInfo.new(0.2), { Transparency = 0.15 }):Play()
 	TweenService:Create(stroke, TweenInfo.new(0.2), { Transparency = 0.05 }):Play()
 	if enterPressed then
-		flashKey("⏎")
-		local text = input.Text
+			local text = input.Text
 		if text ~= "" and castEvent then
 			castEvent:FireServer(text)
 			state.resultLock = os.clock() + Config.RealityBar.castLockout

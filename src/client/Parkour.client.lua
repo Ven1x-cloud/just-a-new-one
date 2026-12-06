@@ -5,7 +5,7 @@
 	  Shift               sprint (1.6x)
 	  C (ingedrukt)       prone: laag hitbox, kruipen door gaten, valt niet van randen
 	  Shift + C           slide (1.25x + lage hitbox)
-	  Shift + 2x W        roll-dash (1.45x, laag)
+	  Q (of 2x W)         dash — werkt ook in de lucht en met "fly"
 	  dash + Space        vault: landing op snelheid, daarna slide
 	  dash + A/D + Space  wallrun, verlengbaar met "grip"/"robotarms"
 
@@ -30,6 +30,7 @@ local lastWTap = 0
 local wallrunUntil = 0
 local slideUntil = 0
 local wasDashing = false
+local dashUntil = 0
 
 local function humanoid()
 	local character = player.Character
@@ -62,6 +63,42 @@ local function setMode(newMode)
 	end
 end
 
+--- Dash: een korte burst vooruit. Werkt op de grond, in de lucht en met "fly".
+local function dash()
+	local now = os.clock()
+	if now < dashUntil then
+		return
+	end
+
+	local hum, character = humanoid()
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
+	if not (hrp and hum) then
+		return
+	end
+
+	dashUntil = now + (M.dashCooldown or 1.1)
+
+	local flying = player:GetAttribute("Flying") == true or hum:GetState() == Enum.HumanoidStateType.Freefall
+	local boost = M.walkSpeed * (M.dashSpeed or M.rollBoost) * (flying and (M.dashAirBoost or 1) or 1)
+	local look = hrp.CFrame.LookVector
+	local up = flying and look.Y * boost or math.max(hrp.AssemblyLinearVelocity.Y, 0)
+	hrp.AssemblyLinearVelocity = Vector3.new(look.X * boost, up, look.Z * boost)
+
+	if not flying then
+		hum.HipHeight = 0.9
+	end
+
+	wasDashing = true
+	player:SetAttribute("Dashing", true)
+	task.delay(M.dashDuration or 0.4, function()
+		wasDashing = false
+		player:SetAttribute("Dashing", false)
+		if mode == "normal" then
+			setMode("normal")
+		end
+	end)
+end
+
 local function airSpeed()
 	local character = player.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart")
@@ -78,6 +115,10 @@ UserInputService.InputBegan:Connect(function(inputObject, processed)
 		return
 	end
 	local key = inputObject.KeyCode
+	if key == Enum.KeyCode.Q then
+		dash()
+		return
+	end
 	if key == Enum.KeyCode.LeftShift then
 		if mode == "prone" then
 			setMode("slide")
@@ -109,20 +150,8 @@ UserInputService.InputBegan:Connect(function(inputObject, processed)
 	elseif key == Enum.KeyCode.W then
 		local now = os.clock()
 		if now - lastWTap < 0.3 then
-			-- dubbele W = roll-dash
-			local hum, character = humanoid()
-			local hrp = character and character:FindFirstChild("HumanoidRootPart")
-			if hrp and hum then
-				hrp.AssemblyLinearVelocity = hrp.CFrame.LookVector * (M.walkSpeed * M.rollBoost)
-				hum.HipHeight = 0.9
-				wasDashing = true
-				task.delay(0.45, function()
-					wasDashing = false
-					if mode == "normal" then
-						setMode("normal")
-					end
-				end)
-			end
+			-- dubbele W = zelfde dash als Q
+			dash()
 		end
 		lastWTap = now
 	end

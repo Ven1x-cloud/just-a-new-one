@@ -64,6 +64,7 @@ Config.Loading = {
 		"apocalypse heeft een bereik van 0,5 tot 5 chunks.",
 		"base domain expansion: breek de 4 cores zodra de eigenaar dood is.",
 		"Shift = sprint, C = liggen, Shift+C = slide, Shift+2xW = roll.",
+		"Q = dash (ook in de lucht en met fly). Dubbel-W werkt ook.",
 		"iq / hack / cheat geven een blauwe tactische HUD.",
 		"Elke server heeft een eigen seed. Dezelfde chunk komt altijd terug.",
 	},
@@ -121,6 +122,10 @@ Config.Movement = {
 	airSpeedMultiplier = 3, -- "fly"
 	jumpBonus = 2, -- "fly"
 	dashJumpMultiplier = 6, -- "fly" jump-dash
+	dashCooldown = 1.1, -- seconden tussen twee dashes (Q of dubbel-W)
+	dashSpeed = 1.45, -- snelheidsfactor van een dash
+	dashAirBoost = 1.8, -- extra boost in de lucht / met "fly"
+	dashDuration = 0.4, -- hoe lang de dash-boost voelt
 	wallRunGripBonus = 1.35, -- "grip" / "robotarms"
 }
 
@@ -158,7 +163,6 @@ Config.UI = {
 	inkSoft = Color3.fromRGB(92, 96, 106),
 	chargeDot = Color3.fromRGB(124, 18, 24),
 	chargeDotEmpty = Color3.fromRGB(58, 24, 26),
-	keyboard = true, -- mini-toetsenbord dat oplicht tijdens typen
 }
 
 return Config
