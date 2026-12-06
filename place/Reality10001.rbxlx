@@ -15,11 +15,11 @@
 		<Properties>
 			<string name="Name">ReplicatedStorage</string>
 		</Properties>
-		<Item class="Folder" referent="RBX00000025">
+		<Item class="Folder" referent="RBX00000026">
 			<Properties>
 				<string name="Name">shared</string>
 			</Properties>
-			<Item class="ModuleScript" referent="RBX00000026">
+			<Item class="ModuleScript" referent="RBX00000027">
 				<Properties>
 					<string name="Name">Build</string>
 					<ProtectedString name="Source">--[[
@@ -130,7 +130,7 @@ return Build
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000027">
+			<Item class="ModuleScript" referent="RBX00000028">
 				<Properties>
 					<string name="Name">Config</string>
 					<ProtectedString name="Source">--[[
@@ -251,7 +251,9 @@ Config.Biomes = {
 
 -- === Effects ===============================================================
 Config.Effects = {
-	hardCapPerPlayer = 12, -- max gelijktijdige eigen effecten (serverperformance)
+	-- Verb-effecten leven langer dan de oude 1-seconde-orbs (tot ~2 min voor
+	-- gebouwen), dus de cap staat ruimer: anders zit je na 12 casts op slot.
+	hardCapPerPlayer = 30, -- max gelijktijdige eigen effecten (serverperformance)
 	globalCapPerServer = 140,
 	maxRangeChunks = 5, -- grootste apocalyps (uit de woordenlijst)
 	chunkStuds = 512,
@@ -327,7 +329,7 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000028">
+			<Item class="ModuleScript" referent="RBX00000029">
 				<Properties>
 					<string name="Name">Fuzzy</string>
 					<ProtectedString name="Source">--[[
@@ -821,7 +823,7 @@ return Fuzzy
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000029">
+			<Item class="ModuleScript" referent="RBX0000002A">
 				<Properties>
 					<string name="Name">Remotes</string>
 					<ProtectedString name="Source">--[[
@@ -943,7 +945,7 @@ return Remotes
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000002A">
+			<Item class="ModuleScript" referent="RBX0000002B">
 				<Properties>
 					<string name="Name">Synonyms</string>
 					<ProtectedString name="Source">--[[
@@ -1139,7 +1141,619 @@ return Synonyms
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000002B">
+			<Item class="ModuleScript" referent="RBX0000002C">
+				<Properties>
+					<string name="Name">VerbTable</string>
+					<ProtectedString name="Source">--[[
+	VerbTable.lua  —  &quot;wat moet dit woord DOEN?&quot;
+
+	De database heeft 10.001 woorden. Ze zijn bijna allemaal gegroepeerd in
+	families van 50 (apoc-fire-tim, weapon-gun2-zoe, buff-ice-nova, ...). In
+	plaats van 10.001 aparte effecten te schrijven, kent elk woord een *werkwoord*
+	(verb) met een paar parameters. Eén verb = één echte gameplay-actie:
+
+	  slash       zwaai die alles voor je raakt (schade + knockback)
+	  shoot       projectiel dat inslaat en ontploft
+	  explode     explosie met krater in het terrein
+	  beam        laserstraal die alles op de lijn raakt
+	  strike      vallende meteoren/aanval uit de lucht
+	  weather     regen van vuur/ijs/bliksem/zuur in een gebied
+	  quake       aardbeving: kraters + weggeblazen spelers
+	  flood       water dat in het gebied stijgt
+	  summon      metgezel die achter je vijanden aan gaat
+	  clone       kopieën van jezelf die ontploffen
+	  freeze      vijanden vast in ijs
+	  plague      gifwolk met schade over tijd
+	  gravity     vijanden zweven hulpeloos
+	  pull        zuigkracht naar één punt (void/blackhole)
+	  time        vertraging voor iedereen behalve jij
+	  mind        vijanden oplichten + markeren (scan/hack)
+	  invisible   stealth: je wordt doorschijnend
+	  buff        snelheid/kracht/verdediging/genezing/lucht-element
+	  blink       flits vooruit (teleport)
+	  flight      tijdelijk vliegen
+	  heal        genezing voor jou en wie dichtbij staat
+	  loot        munten/schatten die je kan oprapen
+	  soundwave   schokgolf van geluid (knockback)
+	  lightshow   vuurwerk/disco (geen schade, wel spektakel)
+	  sport       stuiterende bal met echte physics
+	  mutate      jezelf groot en sterk maken
+	  elementburst ontploffing van één element met status-effect
+	  supernova   alles tegelijk: grote schade + alle statussen
+	  dispel      vijandelijke effecten uit zetten (counter-woorden)
+	  pulse       laatste redmiddel: bol die vijanden blijft prikken
+	  build/vehicle/aircraft/device/weapon_tool  → bestaande handlers
+
+	Deze module is puur data + string-matching (geen Roblox-API&#x27;s), zodat
+	tools/test_verbs.py hem buiten Roblox kan testen op alle 10.001 woorden.
+]]
+
+local VerbTable = {}
+
+-- label = voor de UI/docs, color = standaardkleur, kind = soort actie
+VerbTable.VERBS = {
+	slash = { label = &quot;Slash&quot;, color = &quot;wit&quot; },
+	shoot = { label = &quot;Schot&quot;, color = &quot;oranje&quot; },
+	explode = { label = &quot;Explosie&quot;, color = &quot;oranje&quot; },
+	beam = { label = &quot;Straal&quot;, color = &quot;cyaan&quot; },
+	strike = { label = &quot;Aanval uit de lucht&quot;, color = &quot;rood&quot; },
+	weather = { label = &quot;Weer&quot;, color = &quot;cyaan&quot; },
+	quake = { label = &quot;Aardbeving&quot;, color = &quot;bruin&quot; },
+	flood = { label = &quot;Overstroming&quot;, color = &quot;blauw&quot; },
+	summon = { label = &quot;Summon&quot;, color = &quot;groen&quot; },
+	clone = { label = &quot;Kloon&quot;, color = &quot;paars&quot; },
+	freeze = { label = &quot;Bevriezen&quot;, color = &quot;ijs&quot; },
+	plague = { label = &quot;Plaag&quot;, color = &quot;groen&quot; },
+	gravity = { label = &quot;Zwaartekracht&quot;, color = &quot;paars&quot; },
+	pull = { label = &quot;Zuigkracht&quot;, color = &quot;paars&quot; },
+	time = { label = &quot;Tijdvertraging&quot;, color = &quot;geel&quot; },
+	mind = { label = &quot;Mind-scan&quot;, color = &quot;blauw&quot; },
+	invisible = { label = &quot;Onzichtbaar&quot;, color = &quot;grijs&quot; },
+	buff = { label = &quot;Buff&quot;, color = &quot;goud&quot; },
+	blink = { label = &quot;Blink&quot;, color = &quot;cyaan&quot; },
+	flight = { label = &quot;Vliegen&quot;, color = &quot;wit&quot; },
+	heal = { label = &quot;Genezing&quot;, color = &quot;groen&quot; },
+	loot = { label = &quot;Buit&quot;, color = &quot;goud&quot; },
+	soundwave = { label = &quot;Geluidsgolf&quot;, color = &quot;roze&quot; },
+	lightshow = { label = &quot;Lichtshow&quot;, color = &quot;roze&quot; },
+	sport = { label = &quot;Sport&quot;, color = &quot;wit&quot; },
+	mutate = { label = &quot;Mutatie&quot;, color = &quot;groen&quot; },
+	elementburst = { label = &quot;Element&quot;, color = &quot;cyaan&quot; },
+	supernova = { label = &quot;Supernova&quot;, color = &quot;wit&quot; },
+	dispel = { label = &quot;Tegen-effect&quot;, color = &quot;grijs&quot; },
+	prop = { label = &quot;Voorwerp gooien&quot;, color = &quot;staal&quot; },
+	build = { label = &quot;Bouwen&quot;, color = &quot;bruin&quot; },
+	vehicle = { label = &quot;Voertuig&quot;, color = &quot;rood&quot; },
+	aircraft = { label = &quot;Luchtvaartuig&quot;, color = &quot;wit&quot; },
+	device = { label = &quot;Apparaat&quot;, color = &quot;grijs&quot; },
+	weapon_tool = { label = &quot;Wapen in je hand&quot;, color = &quot;staal&quot; },
+}
+
+VerbTable.COLORS = {
+	wit = { 240, 245, 255 },
+	rood = { 255, 90, 90 },
+	oranje = { 255, 160, 70 },
+	geel = { 255, 225, 90 },
+	groen = { 110, 225, 120 },
+	cyaan = { 110, 230, 255 },
+	blauw = { 90, 140, 255 },
+	paars = { 180, 130, 255 },
+	roze = { 255, 130, 200 },
+	bruin = { 165, 120, 80 },
+	staal = { 190, 200, 215 },
+	grijs = { 170, 175, 185 },
+	ijs = { 190, 235, 255 },
+	goud = { 255, 205, 90 },
+}
+
+-- === 1. families: &quot;eerste twee woorden van de slug&quot; -&gt; verb ==================
+local FAMILY = {
+	-- rampen (1.300 woorden)
+	[&quot;apoc fire&quot;] = &quot;weather:fire&quot;,
+	[&quot;apoc ice&quot;] = &quot;freeze&quot;,
+	[&quot;apoc storm&quot;] = &quot;weather:lightning&quot;,
+	[&quot;apoc flood&quot;] = &quot;flood&quot;,
+	[&quot;apoc earth&quot;] = &quot;quake&quot;,
+	[&quot;apoc plague&quot;] = &quot;plague&quot;,
+	[&quot;apoc undead&quot;] = &quot;summon:undead&quot;,
+	[&quot;apoc ghost&quot;] = &quot;summon:ghost&quot;,
+	[&quot;apoc robot&quot;] = &quot;summon:robot&quot;,
+	[&quot;apoc alien&quot;] = &quot;strike&quot;,
+	[&quot;apoc magic&quot;] = &quot;beam:magic&quot;,
+	[&quot;apoc war&quot;] = &quot;strike&quot;,
+	[&quot;apoc void&quot;] = &quot;pull&quot;,
+	[&quot;apoc time&quot;] = &quot;time&quot;,
+	[&quot;apoc clone&quot;] = &quot;clone&quot;,
+	[&quot;apoc mutate&quot;] = &quot;mutate&quot;,
+	[&quot;apoc nature&quot;] = &quot;summon:nature&quot;,
+	[&quot;apoc sonic&quot;] = &quot;soundwave&quot;,
+	[&quot;apoc gravity&quot;] = &quot;gravity&quot;,
+	[&quot;apoc ultimate&quot;] = &quot;supernova&quot;,
+
+	-- buffs (1.001 woorden)
+	[&quot;buff speed&quot;] = &quot;buff:speed&quot;,
+	[&quot;buff strength&quot;] = &quot;buff:damage&quot;,
+	[&quot;buff defense&quot;] = &quot;buff:defense&quot;,
+	[&quot;buff healing&quot;] = &quot;buff:heal&quot;,
+	[&quot;buff jump&quot;] = &quot;buff:jump&quot;,
+	[&quot;buff fire&quot;] = &quot;buff:fire&quot;,
+	[&quot;buff ice&quot;] = &quot;buff:ice&quot;,
+	[&quot;buff lightning&quot;] = &quot;buff:lightning&quot;,
+	[&quot;buff shadow&quot;] = &quot;buff:shadow&quot;,
+	[&quot;buff light&quot;] = &quot;buff:light&quot;,
+	[&quot;buff nature&quot;] = &quot;buff:nature&quot;,
+	[&quot;buff cosmic&quot;] = &quot;buff:cosmic&quot;,
+	[&quot;buff tech&quot;] = &quot;buff:tech&quot;,
+	[&quot;buff time&quot;] = &quot;buff:time&quot;,
+	[&quot;buff size&quot;] = &quot;mutate&quot;,
+	[&quot;buff luck&quot;] = &quot;buff:luck&quot;,
+	[&quot;buff sonic&quot;] = &quot;buff:sonic&quot;,
+	[&quot;buff water&quot;] = &quot;buff:water&quot;,
+	[&quot;buff air&quot;] = &quot;buff:air&quot;,
+	[&quot;buff god&quot;] = &quot;buff:god&quot;,
+
+	-- wapens (600 woorden)
+	[&quot;weapon blade&quot;] = &quot;slash&quot;,
+	[&quot;weapon gun&quot;] = &quot;shoot&quot;,
+	[&quot;weapon explosive&quot;] = &quot;explode&quot;,
+	[&quot;weapon magic&quot;] = &quot;beam:magic&quot;,
+	[&quot;weapon energy&quot;] = &quot;beam:energy&quot;,
+
+	-- voertuigen, vliegtuigen, drones, mechs
+	[&quot;vehicle car&quot;] = &quot;vehicle:car&quot;,
+	[&quot;vehicle boat&quot;] = &quot;vehicle:boat&quot;,
+	[&quot;vehicle train&quot;] = &quot;vehicle:train&quot;,
+	[&quot;vehicle tank&quot;] = &quot;vehicle:tank&quot;,
+	[&quot;vehicle bike&quot;] = &quot;vehicle:bike&quot;,
+	[&quot;vehicle rocket&quot;] = &quot;vehicle:rocket&quot;,
+	[&quot;vehicle hover&quot;] = &quot;vehicle:hover&quot;,
+	[&quot;vehicle plane&quot;] = &quot;aircraft:plane&quot;,
+	[&quot;vehicle ufo&quot;] = &quot;aircraft:ufo&quot;,
+	[&quot;vehicle drone&quot;] = &quot;aircraft:drone&quot;,
+	[&quot;vehicle mech&quot;] = &quot;aircraft:mech&quot;,
+	[&quot;time car&quot;] = &quot;vehicle:car&quot;,
+	[&quot;time ship&quot;] = &quot;vehicle:boat&quot;,
+	[&quot;toy car&quot;] = &quot;vehicle:car&quot;,
+	[&quot;hover saucer&quot;] = &quot;aircraft:ufo&quot;,
+
+	-- gebouwen (250) + apparaten
+	[&quot;building house&quot;] = &quot;build&quot;,
+	[&quot;building castle&quot;] = &quot;build&quot;,
+	[&quot;building tower&quot;] = &quot;build&quot;,
+	[&quot;building shop&quot;] = &quot;build&quot;,
+	[&quot;building trap&quot;] = &quot;device:trap&quot;,
+	[&quot;trap spike&quot;] = &quot;device:trap&quot;,
+	[&quot;trap laser&quot;] = &quot;beam:laser&quot;,
+	[&quot;portal warp&quot;] = &quot;device:portal&quot;,
+	[&quot;shield barrier&quot;] = &quot;device:shield&quot;,
+	[&quot;gadget booster&quot;] = &quot;flight&quot;,
+	[&quot;gadget scanner&quot;] = &quot;mind&quot;,
+
+	-- powers (450)
+	[&quot;power teleport&quot;] = &quot;blink&quot;,
+	[&quot;power mind&quot;] = &quot;mind&quot;,
+	[&quot;power element&quot;] = &quot;elementburst&quot;,
+	[&quot;power time&quot;] = &quot;time&quot;,
+	[&quot;power stealth&quot;] = &quot;invisible&quot;,
+	[&quot;power ultimate&quot;] = &quot;supernova&quot;,
+
+	-- wezens (200), items (200), events (250)
+	[&quot;creature pet&quot;] = &quot;summon:pet&quot;,
+	[&quot;creature monster&quot;] = &quot;summon:monster&quot;,
+	[&quot;creature dragon&quot;] = &quot;summon:dragon&quot;,
+	[&quot;creature robot&quot;] = &quot;summon:robot&quot;,
+	[&quot;item tool&quot;] = &quot;weapon_tool&quot;,
+	[&quot;item potion&quot;] = &quot;heal&quot;,
+	[&quot;item treasure&quot;] = &quot;loot&quot;,
+	[&quot;item key&quot;] = &quot;loot&quot;,
+	[&quot;event weather&quot;] = &quot;weather:rain&quot;,
+	[&quot;event festival&quot;] = &quot;lightshow&quot;,
+	[&quot;event sport&quot;] = &quot;sport&quot;,
+	[&quot;event music&quot;] = &quot;soundwave&quot;,
+}
+
+-- Eén-token families (als het tweede woord onbekend is)
+local FAMILY_ONE = {
+	apoc = &quot;explode&quot;,
+	buff = &quot;buff:speed&quot;,
+	weapon = &quot;shoot&quot;,
+	vehicle = &quot;vehicle&quot;,
+	drone = &quot;aircraft&quot;,
+	mech = &quot;aircraft&quot;,
+	building = &quot;build&quot;,
+	power = &quot;blink&quot;,
+	creature = &quot;summon&quot;,
+	item = &quot;loot&quot;,
+	event = &quot;lightshow&quot;,
+	trap = &quot;device:trap&quot;,
+	portal = &quot;device:portal&quot;,
+	shield = &quot;device:shield&quot;,
+	gadget = &quot;shoot&quot;,
+	hover = &quot;aircraft&quot;,
+	toy = &quot;sport&quot;,
+	time = &quot;time&quot;,
+}
+
+-- === 2. losse woorden: keyword -&gt; verb ======================================
+-- Volgorde is belangrijk: specifieke woorden eerst.
+local KEYWORDS = {
+	{ &quot;blackhole&quot;, &quot;pull&quot; }, { &quot;black hole&quot;, &quot;pull&quot; }, { &quot;void&quot;, &quot;pull&quot; }, { &quot;singularity&quot;, &quot;pull&quot; },
+	{ &quot;tornado&quot;, &quot;pull&quot; }, { &quot;hurricane&quot;, &quot;pull&quot; }, { &quot;cyclone&quot;, &quot;pull&quot; }, { &quot;whirlpool&quot;, &quot;pull&quot; },
+	{ &quot;gravity&quot;, &quot;gravity&quot; }, { &quot;levitat&quot;, &quot;gravity&quot; }, { &quot;antigrav&quot;, &quot;gravity&quot; }, { &quot;zerog&quot;, &quot;gravity&quot; },
+	{ &quot;supernova&quot;, &quot;supernova&quot; }, { &quot;realityshatter&quot;, &quot;supernova&quot; }, { &quot;apocalypse&quot;, &quot;supernova&quot; },
+	{ &quot;earthquake&quot;, &quot;quake&quot; }, { &quot;quake&quot;, &quot;quake&quot; }, { &quot;seismic&quot;, &quot;quake&quot; }, { &quot;tremor&quot;, &quot;quake&quot; },
+	{ &quot;tsunami&quot;, &quot;flood&quot; }, { &quot;flood&quot;, &quot;flood&quot; }, { &quot;wave&quot;, &quot;flood&quot; }, { &quot;tide&quot;, &quot;flood&quot; },
+	{ &quot;volcano&quot;, &quot;weather:fire&quot; }, { &quot;eruption&quot;, &quot;weather:fire&quot; }, { &quot;lava&quot;, &quot;weather:fire&quot; },
+	{ &quot;snowstorm&quot;, &quot;weather:snow&quot; }, { &quot;hailstorm&quot;, &quot;weather:snow&quot; }, { &quot;sandstorm&quot;, &quot;weather:sand&quot; },
+	{ &quot;firestorm&quot;, &quot;weather:fire&quot; }, { &quot;thunderstorm&quot;, &quot;weather:lightning&quot; }, { &quot;icestorm&quot;, &quot;freeze&quot; },
+	{ &quot;meteor&quot;, &quot;strike&quot; }, { &quot;comet&quot;, &quot;strike&quot; }, { &quot;asteroid&quot;, &quot;strike&quot; }, { &quot;airstrike&quot;, &quot;strike&quot; },
+	{ &quot;orbitalstrike&quot;, &quot;strike&quot; }, { &quot;lightning&quot;, &quot;weather:lightning&quot; }, { &quot;thunder&quot;, &quot;weather:lightning&quot; },
+	{ &quot;storm&quot;, &quot;weather:lightning&quot; }, { &quot;tempest&quot;, &quot;weather:lightning&quot; },
+	{ &quot;iceage&quot;, &quot;freeze&quot; }, { &quot;blizzard&quot;, &quot;freeze&quot; }, { &quot;frost&quot;, &quot;freeze&quot; }, { &quot;freeze&quot;, &quot;freeze&quot; },
+	{ &quot;freezer&quot;, &quot;freeze&quot; }, { &quot;cryo&quot;, &quot;freeze&quot; }, { &quot;permafrost&quot;, &quot;freeze&quot; }, { &quot;glacier&quot;, &quot;freeze&quot; },
+	{ &quot;snowglobe&quot;, &quot;weather:snow&quot; },
+	{ &quot;acidrain&quot;, &quot;weather:acid&quot; }, { &quot;acid&quot;, &quot;weather:acid&quot; }, { &quot;toxic&quot;, &quot;plague&quot; },
+	{ &quot;plague&quot;, &quot;plague&quot; }, { &quot;virus&quot;, &quot;plague&quot; }, { &quot;poison&quot;, &quot;plague&quot; }, { &quot;gas&quot;, &quot;plague&quot; },
+	{ &quot;radiation&quot;, &quot;plague&quot; }, { &quot;radiationburst&quot;, &quot;plague&quot; },
+	{ &quot;clone&quot;, &quot;clone&quot; }, { &quot;mirrorimage&quot;, &quot;clone&quot; }, { &quot;decoy&quot;, &quot;clone&quot; }, { &quot;duplicate&quot;, &quot;clone&quot; },
+	{ &quot;time&quot;, &quot;time&quot; }, { &quot;slowmo&quot;, &quot;time&quot; }, { &quot;slow&quot;, &quot;time&quot; }, { &quot;stasis&quot;, &quot;time&quot; },
+	{ &quot;rewind&quot;, &quot;time&quot; }, { &quot;hourglass&quot;, &quot;time&quot; }, { &quot;timeanchor&quot;, &quot;time&quot; },
+	{ &quot;invisib&quot;, &quot;invisible&quot; }, { &quot;stealth&quot;, &quot;invisible&quot; }, { &quot;cloak&quot;, &quot;invisible&quot; },
+	{ &quot;smoke&quot;, &quot;invisible&quot; }, { &quot;disguise&quot;, &quot;invisible&quot; }, { &quot;phase&quot;, &quot;blink&quot; },
+	{ &quot;teleport&quot;, &quot;blink&quot; }, { &quot;blink&quot;, &quot;blink&quot; }, { &quot;warp&quot;, &quot;blink&quot; }, { &quot;telekin&quot;, &quot;pull&quot; },
+	{ &quot;mind&quot;, &quot;mind&quot; }, { &quot;iq&quot;, &quot;mind&quot; }, { &quot;hack&quot;, &quot;mind&quot; }, { &quot;scan&quot;, &quot;mind&quot; }, { &quot;psy&quot;, &quot;mind&quot; },
+	{ &quot;jetpack&quot;, &quot;flight&quot; }, { &quot;jetwing&quot;, &quot;flight&quot; }, { &quot;wingsuit&quot;, &quot;flight&quot; }, { &quot;wing&quot;, &quot;flight&quot; },
+	{ &quot;glider&quot;, &quot;flight&quot; }, { &quot;paraglid&quot;, &quot;flight&quot; }, { &quot;fly&quot;, &quot;flight&quot; }, { &quot;flight&quot;, &quot;flight&quot; },
+	{ &quot;hover&quot;, &quot;flight&quot; }, { &quot;rocketboots&quot;, &quot;flight&quot; }, { &quot;jetboots&quot;, &quot;flight&quot; }, { &quot;balloon&quot;, &quot;flight&quot; },
+	{ &quot;heal&quot;, &quot;heal&quot; }, { &quot;medkit&quot;, &quot;heal&quot; }, { &quot;medicine&quot;, &quot;heal&quot; }, { &quot;potion&quot;, &quot;heal&quot; },
+	{ &quot;apple&quot;, &quot;heal&quot; }, { &quot;banana&quot;, &quot;heal&quot; }, { &quot;steak&quot;, &quot;heal&quot; }, { &quot;pizza&quot;, &quot;heal&quot; },
+	{ &quot;cake&quot;, &quot;heal&quot; }, { &quot;popcorn&quot;, &quot;heal&quot; }, { &quot;soup&quot;, &quot;heal&quot; }, { &quot;waterbottle&quot;, &quot;heal&quot; },
+	{ &quot;coin&quot;, &quot;loot&quot; }, { &quot;treasure&quot;, &quot;loot&quot; }, { &quot;chest&quot;, &quot;loot&quot; }, { &quot;loot&quot;, &quot;loot&quot; },
+	{ &quot;gift&quot;, &quot;loot&quot; }, { &quot;key&quot;, &quot;loot&quot; }, { &quot;crystal&quot;, &quot;loot&quot; }, { &quot;geode&quot;, &quot;loot&quot; },
+	{ &quot;dispel&quot;, &quot;dispel&quot; }, { &quot;cleanse&quot;, &quot;dispel&quot; }, { &quot;antidote&quot;, &quot;dispel&quot; }, { &quot;purge&quot;, &quot;dispel&quot; },
+	{ &quot;counter&quot;, &quot;dispel&quot; }, { &quot;unspawn&quot;, &quot;dispel&quot; }, { &quot;unmake&quot;, &quot;dispel&quot; }, { &quot;cancel&quot;, &quot;dispel&quot; },
+	{ &quot;music&quot;, &quot;soundwave&quot; }, { &quot;song&quot;, &quot;soundwave&quot; }, { &quot;sonic&quot;, &quot;soundwave&quot; }, { &quot;drum&quot;, &quot;soundwave&quot; },
+	{ &quot;piano&quot;, &quot;soundwave&quot; }, { &quot;harp&quot;, &quot;soundwave&quot; }, { &quot;guitar&quot;, &quot;soundwave&quot; }, { &quot;horn&quot;, &quot;soundwave&quot; },
+	{ &quot;speaker&quot;, &quot;soundwave&quot; }, { &quot;shout&quot;, &quot;soundwave&quot; }, { &quot;scream&quot;, &quot;soundwave&quot; },
+	{ &quot;firework&quot;, &quot;lightshow&quot; }, { &quot;festival&quot;, &quot;lightshow&quot; }, { &quot;disco&quot;, &quot;lightshow&quot; },
+	{ &quot;party&quot;, &quot;lightshow&quot; }, { &quot;spotlight&quot;, &quot;lightshow&quot; }, { &quot;lantern&quot;, &quot;lightshow&quot; },
+	{ &quot;aurora&quot;, &quot;lightshow&quot; }, { &quot;lasershow&quot;, &quot;lightshow&quot; }, { &quot;stage&quot;, &quot;lightshow&quot; },
+	{ &quot;ball&quot;, &quot;sport&quot; }, { &quot;sport&quot;, &quot;sport&quot; }, { &quot;goal&quot;, &quot;sport&quot; }, { &quot;skateboard&quot;, &quot;sport&quot; },
+	{ &quot;snowboard&quot;, &quot;sport&quot; }, { &quot;basketball&quot;, &quot;sport&quot; }, { &quot;football&quot;, &quot;sport&quot; },
+	{ &quot;jetpack&quot;, &quot;flight&quot; }, { &quot;rocket&quot;, &quot;shoot&quot; }, { &quot;missile&quot;, &quot;shoot&quot; }, { &quot;launcher&quot;, &quot;shoot&quot; },
+	{ &quot;cannon&quot;, &quot;shoot&quot; }, { &quot;railgun&quot;, &quot;beam:energy&quot; }, { &quot;laser&quot;, &quot;beam:laser&quot; }, { &quot;beam&quot;, &quot;beam&quot; },
+	{ &quot;plasma&quot;, &quot;beam:energy&quot; }, { &quot;gun&quot;, &quot;shoot&quot; }, { &quot;rifle&quot;, &quot;shoot&quot; }, { &quot;pistol&quot;, &quot;shoot&quot; },
+	{ &quot;sniper&quot;, &quot;shoot&quot; }, { &quot;shotgun&quot;, &quot;shoot&quot; }, { &quot;bow&quot;, &quot;shoot&quot; }, { &quot;crossbow&quot;, &quot;shoot&quot; },
+	{ &quot;archery&quot;, &quot;shoot&quot; }, { &quot;turret&quot;, &quot;shoot&quot; }, { &quot;minigun&quot;, &quot;shoot&quot; }, { &quot;netgun&quot;, &quot;shoot&quot; },
+	{ &quot;grenade&quot;, &quot;explode&quot; }, { &quot;bomb&quot;, &quot;explode&quot; }, { &quot;dynamite&quot;, &quot;explode&quot; }, { &quot;tnt&quot;, &quot;explode&quot; },
+	{ &quot;c4&quot;, &quot;explode&quot; }, { &quot;mine&quot;, &quot;device:trap&quot; }, { &quot;minefield&quot;, &quot;explode&quot; },
+	{ &quot;sword&quot;, &quot;slash&quot; }, { &quot;blade&quot;, &quot;slash&quot; }, { &quot;katana&quot;, &quot;slash&quot; }, { &quot;axe&quot;, &quot;slash&quot; },
+	{ &quot;hammer&quot;, &quot;slash&quot; }, { &quot;spear&quot;, &quot;slash&quot; }, { &quot;lance&quot;, &quot;slash&quot; }, { &quot;staff&quot;, &quot;slash&quot; },
+	{ &quot;scythe&quot;, &quot;slash&quot; }, { &quot;dagger&quot;, &quot;slash&quot; }, { &quot;knife&quot;, &quot;slash&quot; }, { &quot;kunai&quot;, &quot;slash&quot; },
+	{ &quot;shuriken&quot;, &quot;slash&quot; }, { &quot;club&quot;, &quot;slash&quot; }, { &quot;whip&quot;, &quot;slash&quot; }, { &quot;fist&quot;, &quot;slash&quot; },
+	{ &quot;punch&quot;, &quot;slash&quot; }, { &quot;kick&quot;, &quot;slash&quot; }, { &quot;headbutt&quot;, &quot;slash&quot; }, { &quot;claw&quot;, &quot;slash&quot; },
+	{ &quot;jaws&quot;, &quot;slash&quot; }, { &quot;fangs&quot;, &quot;slash&quot; },
+	{ &quot;speedboat&quot;, &quot;vehicle&quot; }, { &quot;jetski&quot;, &quot;vehicle&quot; }, { &quot;hovercraft&quot;, &quot;vehicle&quot; },
+	{ &quot;snowmobile&quot;, &quot;vehicle&quot; }, { &quot;motorbike&quot;, &quot;vehicle&quot; }, { &quot;motorcycle&quot;, &quot;vehicle&quot; },
+	{ &quot;firetruck&quot;, &quot;vehicle&quot; }, { &quot;ambulance&quot;, &quot;vehicle&quot; }, { &quot;bulldozer&quot;, &quot;vehicle&quot; },
+	{ &quot;excavator&quot;, &quot;vehicle&quot; }, { &quot;forklift&quot;, &quot;vehicle&quot; }, { &quot;tractor&quot;, &quot;vehicle&quot; },
+	{ &quot;schoolbus&quot;, &quot;vehicle&quot; }, { &quot;limo&quot;, &quot;vehicle&quot; }, { &quot;segway&quot;, &quot;vehicle&quot; },
+	{ &quot;ferry&quot;, &quot;vehicle&quot; }, { &quot;yacht&quot;, &quot;vehicle&quot; }, { &quot;canoe&quot;, &quot;vehicle&quot; }, { &quot;kayak&quot;, &quot;vehicle&quot; },
+	{ &quot;raft&quot;, &quot;vehicle&quot; }, { &quot;sailboat&quot;, &quot;vehicle&quot; }, { &quot;submarine&quot;, &quot;vehicle&quot; },
+	{ &quot;minecart&quot;, &quot;vehicle&quot; }, { &quot;tram&quot;, &quot;vehicle&quot; }, { &quot;monorail&quot;, &quot;vehicle&quot; },
+	{ &quot;aeroplane&quot;, &quot;aircraft&quot; }, { &quot;airplane&quot;, &quot;aircraft&quot; }, { &quot;seaplane&quot;, &quot;aircraft&quot; },
+	{ &quot;biplane&quot;, &quot;aircraft&quot; }, { &quot;glider&quot;, &quot;flight&quot; }, { &quot;daedalus&quot;, &quot;vehicle&quot; },
+	{ &quot;iceberg&quot;, &quot;freeze&quot; }, { &quot;icesheet&quot;, &quot;freeze&quot; }, { &quot;rainbow&quot;, &quot;lightshow&quot; },
+	{ &quot;umbrella&quot;, &quot;device:shield&quot; }, { &quot;jackhammer&quot;, &quot;slash&quot; }, { &quot;sandcastle&quot;, &quot;build&quot; },
+	{ &quot;snowman&quot;, &quot;build&quot; }, { &quot;igloo&quot;, &quot;build&quot; }, { &quot;hurdle&quot;, &quot;sport&quot; }, { &quot;dodgeball&quot;, &quot;sport&quot; },
+	{ &quot;bowling&quot;, &quot;sport&quot; }, { &quot;juggl&quot;, &quot;sport&quot; }, { &quot;tightrope&quot;, &quot;sport&quot; }, { &quot;gymnast&quot;, &quot;sport&quot; },
+	{ &quot;barbell&quot;, &quot;sport&quot; }, { &quot;treadmill&quot;, &quot;sport&quot; }, { &quot;coffee&quot;, &quot;heal&quot; }, { &quot;honey&quot;, &quot;heal&quot; },
+	{ &quot;burger&quot;, &quot;heal&quot; }, { &quot;sushi&quot;, &quot;heal&quot; }, { &quot;cookie&quot;, &quot;heal&quot; }, { &quot;chocolate&quot;, &quot;heal&quot; },
+	{ &quot;sandwich&quot;, &quot;heal&quot; }, { &quot;icecream&quot;, &quot;heal&quot; }, { &quot;bread&quot;, &quot;heal&quot; }, { &quot;cheese&quot;, &quot;heal&quot; },
+	{ &quot;walrus&quot;, &quot;summon&quot; }, { &quot;camel&quot;, &quot;summon&quot; }, { &quot;albatross&quot;, &quot;summon&quot; }, { &quot;mammoth&quot;, &quot;summon&quot; },
+	{ &quot;horse&quot;, &quot;summon&quot; }, { &quot;cow&quot;, &quot;summon&quot; }, { &quot;pig&quot;, &quot;summon&quot; }, { &quot;sheep&quot;, &quot;summon&quot; },
+	{ &quot;chicken&quot;, &quot;summon&quot; }, { &quot;duck&quot;, &quot;summon&quot; }, { &quot;goose&quot;, &quot;summon&quot; }, { &quot;owl&quot;, &quot;summon&quot; },
+	{ &quot;fox&quot;, &quot;summon&quot; }, { &quot;deer&quot;, &quot;summon&quot; }, { &quot;rabbit&quot;, &quot;summon&quot; }, { &quot;mouse&quot;, &quot;summon&quot; },
+	{ &quot;whale&quot;, &quot;summon&quot; }, { &quot;dolphin&quot;, &quot;summon&quot; }, { &quot;octopus&quot;, &quot;summon&quot; }, { &quot;squid&quot;, &quot;summon&quot; },
+	{ &quot;jellyfish&quot;, &quot;summon&quot; }, { &quot;turtle&quot;, &quot;summon&quot; }, { &quot;lizard&quot;, &quot;summon&quot; },
+	{ &quot;crocodile&quot;, &quot;summon&quot; }, { &quot;dino&quot;, &quot;summon&quot; }, { &quot;raptor&quot;, &quot;summon&quot; }, { &quot;bee&quot;, &quot;summon&quot; },
+	{ &quot;ant&quot;, &quot;summon&quot; }, { &quot;worm&quot;, &quot;summon&quot; }, { &quot;snail&quot;, &quot;summon&quot; }, { &quot;panda&quot;, &quot;summon&quot; },
+	{ &quot;koala&quot;, &quot;summon&quot; }, { &quot;penguin&quot;, &quot;summon&quot; }, { &quot;seal&quot;, &quot;summon&quot; }, { &quot;otter&quot;, &quot;summon&quot; },
+	{ &quot;cheetah&quot;, &quot;summon&quot; }, { &quot;leopard&quot;, &quot;summon&quot; }, { &quot;gorilla&quot;, &quot;summon&quot; }, { &quot;rhino&quot;, &quot;summon&quot; },
+	{ &quot;hippo&quot;, &quot;summon&quot; }, { &quot;elephant&quot;, &quot;summon&quot; }, { &quot;giraffe&quot;, &quot;summon&quot; }, { &quot;zebra&quot;, &quot;summon&quot; },
+	{ &quot;kangaroo&quot;, &quot;summon&quot; }, { &quot;zwaard&quot;, &quot;slash&quot; }, { &quot;bijl&quot;, &quot;slash&quot; }, { &quot;hamer&quot;, &quot;slash&quot; }, { &quot;speer&quot;, &quot;slash&quot; },
+	{ &quot;mes&quot;, &quot;slash&quot; }, { &quot;knots&quot;, &quot;slash&quot; }, { &quot;sabel&quot;, &quot;slash&quot; }, { &quot;houw&quot;, &quot;slash&quot; },
+	{ &quot;pistool&quot;, &quot;shoot&quot; }, { &quot;geweer&quot;, &quot;shoot&quot; }, { &quot;kanon&quot;, &quot;shoot&quot; }, { &quot;boog&quot;, &quot;shoot&quot; },
+	{ &quot;pijl&quot;, &quot;shoot&quot; }, { &quot;bom&quot;, &quot;explode&quot; }, { &quot;granaat&quot;, &quot;explode&quot; },
+	{ &quot;vuur&quot;, &quot;weather:fire&quot; }, { &quot;vlam&quot;, &quot;weather:fire&quot; }, { &quot;ijs&quot;, &quot;freeze&quot; }, { &quot;vorst&quot;, &quot;freeze&quot; },
+	{ &quot;sneeuw&quot;, &quot;freeze&quot; }, { &quot;bliksem&quot;, &quot;weather:lightning&quot; }, { &quot;donder&quot;, &quot;weather:lightning&quot; },
+	{ &quot;windstoot&quot;, &quot;soundwave&quot; }, { &quot;zandstorm&quot;, &quot;weather:sand&quot; },
+	{ &quot;vleugel&quot;, &quot;flight&quot; }, { &quot;vlieg&quot;, &quot;flight&quot; }, { &quot;vliegtuig&quot;, &quot;aircraft&quot; },
+	{ &quot;helikopter&quot;, &quot;aircraft&quot; }, { &quot;raket&quot;, &quot;vehicle&quot; }, { &quot;auto&quot;, &quot;vehicle&quot; }, { &quot;boot&quot;, &quot;vehicle&quot; },
+	{ &quot;schip&quot;, &quot;vehicle&quot; }, { &quot;trein&quot;, &quot;vehicle&quot; }, { &quot;tank&quot;, &quot;vehicle&quot; }, { &quot;fiets&quot;, &quot;vehicle&quot; },
+	{ &quot;schild&quot;, &quot;device:shield&quot; }, { &quot;poort&quot;, &quot;device:portal&quot; }, { &quot;valstrik&quot;, &quot;device:trap&quot; },
+	{ &quot;genezing&quot;, &quot;heal&quot; }, { &quot;genez&quot;, &quot;heal&quot; }, { &quot;drankje&quot;, &quot;heal&quot; }, { &quot;eten&quot;, &quot;heal&quot; },
+	{ &quot;tijd&quot;, &quot;time&quot; }, { &quot;klok&quot;, &quot;time&quot; }, { &quot;zwaartekracht&quot;, &quot;gravity&quot; }, { &quot;zwartgat&quot;, &quot;pull&quot; },
+	{ &quot;aardbeving&quot;, &quot;quake&quot; }, { &quot;beving&quot;, &quot;quake&quot; }, { &quot;overstroming&quot;, &quot;flood&quot; }, { &quot;vloed&quot;, &quot;flood&quot; },
+	{ &quot;draak&quot;, &quot;summon:dragon&quot; }, { &quot;monster&quot;, &quot;summon:monster&quot; }, { &quot;robot&quot;, &quot;summon:robot&quot; },
+	{ &quot;geest&quot;, &quot;summon:ghost&quot; }, { &quot;skelet&quot;, &quot;summon:undead&quot; }, { &quot;beest&quot;, &quot;summon&quot; },
+	{ &quot;goud&quot;, &quot;loot&quot; }, { &quot;schat&quot;, &quot;loot&quot; }, { &quot;sleutel&quot;, &quot;loot&quot; }, { &quot;munt&quot;, &quot;loot&quot; },
+	{ &quot;magie&quot;, &quot;beam:magic&quot; }, { &quot;spreuk&quot;, &quot;beam:magic&quot; }, { &quot;vloek&quot;, &quot;plague&quot; }, { &quot;gif&quot;, &quot;plague&quot; },
+	{ &quot;onzichtbaar&quot;, &quot;invisible&quot; }, { &quot;teleporteer&quot;, &quot;blink&quot; }, { &quot;flits&quot;, &quot;blink&quot; },
+	{ &quot;snelheid&quot;, &quot;buff:speed&quot; }, { &quot;kracht&quot;, &quot;buff:damage&quot; }, { &quot;verdediging&quot;, &quot;buff:defense&quot; },
+	{ &quot;sprong&quot;, &quot;buff:jump&quot; }, { &quot;huis&quot;, &quot;build&quot; }, { &quot;kasteel&quot;, &quot;build&quot; }, { &quot;toren&quot;, &quot;build&quot; },
+	{ &quot;muur&quot;, &quot;build&quot; }, { &quot;brug&quot;, &quot;build&quot; }, { &quot;deur&quot;, &quot;build&quot; },
+	{ &quot;muziek&quot;, &quot;soundwave&quot; }, { &quot;geluid&quot;, &quot;soundwave&quot; }, { &quot;disco&quot;, &quot;lightshow&quot; },
+	{ &quot;feest&quot;, &quot;lightshow&quot; }, { &quot;vuurwerk&quot;, &quot;lightshow&quot; }, { &quot;bal&quot;, &quot;sport&quot; },
+	{ &quot;voetbal&quot;, &quot;sport&quot; }, { &quot;basketbal&quot;, &quot;sport&quot; }, { &quot;tennis&quot;, &quot;sport&quot; }, { &quot;hockey&quot;, &quot;sport&quot; },
+	{ &quot;soccer&quot;, &quot;sport&quot; }, { &quot;basket&quot;, &quot;sport&quot; }, { &quot;volley&quot;, &quot;sport&quot; }, { &quot;baseball&quot;, &quot;sport&quot; },
+	{ &quot;handball&quot;, &quot;sport&quot; }, { &quot;puck&quot;, &quot;sport&quot; }, { &quot;racket&quot;, &quot;sport&quot; },
+	{ &quot;dragon&quot;, &quot;summon:dragon&quot; }, { &quot;hydra&quot;, &quot;summon:dragon&quot; }, { &quot;phoenix&quot;, &quot;summon:fire&quot; },
+	{ &quot;wolf&quot;, &quot;summon:wolf&quot; }, { &quot;bear&quot;, &quot;summon&quot; }, { &quot;lion&quot;, &quot;summon&quot; }, { &quot;tiger&quot;, &quot;summon&quot; },
+	{ &quot;spider&quot;, &quot;summon&quot; }, { &quot;snake&quot;, &quot;summon&quot; }, { &quot;frog&quot;, &quot;summon&quot; }, { &quot;shark&quot;, &quot;summon&quot; },
+	{ &quot;crab&quot;, &quot;summon&quot; }, { &quot;bat&quot;, &quot;summon&quot; }, { &quot;hawk&quot;, &quot;summon&quot; }, { &quot;eagle&quot;, &quot;summon&quot; },
+	{ &quot;ghost&quot;, &quot;summon:ghost&quot; }, { &quot;zombie&quot;, &quot;summon:undead&quot; }, { &quot;skeleton&quot;, &quot;summon:undead&quot; },
+	{ &quot;undead&quot;, &quot;summon:undead&quot; }, { &quot;golem&quot;, &quot;summon:robot&quot; }, { &quot;titan&quot;, &quot;mutate&quot; },
+	{ &quot;giant&quot;, &quot;mutate&quot; }, { &quot;beast&quot;, &quot;summon&quot; }, { &quot;monster&quot;, &quot;summon:monster&quot; },
+	{ &quot;pet&quot;, &quot;summon:pet&quot; }, { &quot;robot&quot;, &quot;summon:robot&quot; }, { &quot;automaton&quot;, &quot;summon:robot&quot; },
+	{ &quot;alien&quot;, &quot;summon:alien&quot; }, { &quot;demon&quot;, &quot;summon&quot; }, { &quot;angel&quot;, &quot;summon&quot; },
+	{ &quot;slime&quot;, &quot;summon&quot; }, { &quot;unicorn&quot;, &quot;summon&quot; }, { &quot;cat&quot;, &quot;summon:pet&quot; }, { &quot;dog&quot;, &quot;summon:pet&quot; },
+	{ &quot;hamster&quot;, &quot;summon:pet&quot; }, { &quot;bunny&quot;, &quot;summon:pet&quot; }, { &quot;monkey&quot;, &quot;summon&quot; },
+	{ &quot;mutate&quot;, &quot;mutate&quot; }, { &quot;hulk&quot;, &quot;mutate&quot; }, { &quot;size&quot;, &quot;mutate&quot; }, { &quot;grow&quot;, &quot;mutate&quot; },
+	{ &quot;speed&quot;, &quot;buff:speed&quot; }, { &quot;haste&quot;, &quot;buff:speed&quot; }, { &quot;sprint&quot;, &quot;buff:speed&quot; },
+	{ &quot;nitro&quot;, &quot;buff:speed&quot; }, { &quot;boost&quot;, &quot;buff:speed&quot; }, { &quot;accel&quot;, &quot;buff:speed&quot; },
+	{ &quot;strength&quot;, &quot;buff:damage&quot; }, { &quot;power&quot;, &quot;buff:damage&quot; }, { &quot;rage&quot;, &quot;buff:damage&quot; },
+	{ &quot;berserk&quot;, &quot;buff:damage&quot; }, { &quot;fury&quot;, &quot;buff:damage&quot; },
+	{ &quot;defense&quot;, &quot;buff:defense&quot; }, { &quot;armor&quot;, &quot;buff:defense&quot; }, { &quot;shield&quot;, &quot;device:shield&quot; },
+	{ &quot;barrier&quot;, &quot;device:shield&quot; }, { &quot;dome&quot;, &quot;device:shield&quot; }, { &quot;bubble&quot;, &quot;device:shield&quot; },
+	{ &quot;regen&quot;, &quot;buff:heal&quot; }, { &quot;recovery&quot;, &quot;buff:heal&quot; },
+	{ &quot;jump&quot;, &quot;buff:jump&quot; }, { &quot;leap&quot;, &quot;buff:jump&quot; }, { &quot;spring&quot;, &quot;buff:jump&quot; },
+	{ &quot;bounce&quot;, &quot;buff:jump&quot; }, { &quot;trampoline&quot;, &quot;buff:jump&quot; },
+	{ &quot;portal&quot;, &quot;device:portal&quot; }, { &quot;gate&quot;, &quot;device:portal&quot; }, { &quot;doorway&quot;, &quot;device:portal&quot; },
+	{ &quot;trap&quot;, &quot;device:trap&quot; }, { &quot;spike&quot;, &quot;device:trap&quot; }, { &quot;bear trap&quot;, &quot;device:trap&quot; },
+	{ &quot;snare&quot;, &quot;device:trap&quot; }, { &quot;net&quot;, &quot;device:trap&quot; }, { &quot;cage&quot;, &quot;device:trap&quot; },
+	{ &quot;house&quot;, &quot;build&quot; }, { &quot;castle&quot;, &quot;build&quot; }, { &quot;tower&quot;, &quot;build&quot; }, { &quot;fort&quot;, &quot;build&quot; },
+	{ &quot;bunker&quot;, &quot;build&quot; }, { &quot;bridge&quot;, &quot;build&quot; }, { &quot;wall&quot;, &quot;build&quot; }, { &quot;fence&quot;, &quot;build&quot; },
+	{ &quot;ramp&quot;, &quot;build&quot; }, { &quot;platform&quot;, &quot;build&quot; }, { &quot;stairs&quot;, &quot;build&quot; }, { &quot;ladder&quot;, &quot;build&quot; },
+	{ &quot;base&quot;, &quot;build&quot; }, { &quot;shop&quot;, &quot;build&quot; }, { &quot;turret&quot;, &quot;build&quot; }, { &quot;moat&quot;, &quot;flood&quot; },
+	{ &quot;car&quot;, &quot;vehicle&quot; }, { &quot;truck&quot;, &quot;vehicle&quot; }, { &quot;bus&quot;, &quot;vehicle&quot; }, { &quot;van&quot;, &quot;vehicle&quot; },
+	{ &quot;boat&quot;, &quot;vehicle&quot; }, { &quot;ship&quot;, &quot;vehicle&quot; }, { &quot;train&quot;, &quot;vehicle&quot; }, { &quot;tank&quot;, &quot;vehicle&quot; },
+	{ &quot;bike&quot;, &quot;vehicle&quot; }, { &quot;motorbike&quot;, &quot;vehicle&quot; }, { &quot;scooter&quot;, &quot;vehicle&quot; },
+	{ &quot;cart&quot;, &quot;vehicle&quot; }, { &quot;sled&quot;, &quot;vehicle&quot; }, { &quot;crane&quot;, &quot;vehicle&quot; }, { &quot;tractor&quot;, &quot;vehicle&quot; },
+	{ &quot;plane&quot;, &quot;aircraft&quot; }, { &quot;helicopter&quot;, &quot;aircraft&quot; }, { &quot;ufo&quot;, &quot;aircraft&quot; }, { &quot;saucer&quot;, &quot;aircraft&quot; },
+	{ &quot;jet&quot;, &quot;aircraft&quot; }, { &quot;blimp&quot;, &quot;aircraft&quot; }, { &quot;drone&quot;, &quot;aircraft&quot; }, { &quot;mech&quot;, &quot;aircraft&quot; },
+	{ &quot;fire&quot;, &quot;weather:fire&quot; }, { &quot;flame&quot;, &quot;weather:fire&quot; }, { &quot;burn&quot;, &quot;weather:fire&quot; },
+	{ &quot;inferno&quot;, &quot;weather:fire&quot; }, { &quot;ice&quot;, &quot;freeze&quot; }, { &quot;frozen&quot;, &quot;freeze&quot; }, { &quot;snow&quot;, &quot;freeze&quot; },
+	{ &quot;water&quot;, &quot;flood&quot; }, { &quot;rain&quot;, &quot;weather:rain&quot; }, { &quot;earth&quot;, &quot;quake&quot; }, { &quot;rock&quot;, &quot;slash&quot; },
+	{ &quot;sand&quot;, &quot;weather:sand&quot; }, { &quot;wind&quot;, &quot;soundwave&quot; }, { &quot;air&quot;, &quot;flight&quot; },
+	{ &quot;sun&quot;, &quot;weather:fire&quot; }, { &quot;moon&quot;, &quot;gravity&quot; }, { &quot;star&quot;, &quot;supernova&quot; }, { &quot;cosmic&quot;, &quot;supernova&quot; },
+	{ &quot;space&quot;, &quot;gravity&quot; }, { &quot;dimension&quot;, &quot;blink&quot; }, { &quot;chaos&quot;, &quot;explode&quot; }, { &quot;magic&quot;, &quot;beam:magic&quot; },
+	{ &quot;mana&quot;, &quot;beam:magic&quot; }, { &quot;arcane&quot;, &quot;beam:magic&quot; }, { &quot;spell&quot;, &quot;beam:magic&quot; },
+	{ &quot;curse&quot;, &quot;plague&quot; }, { &quot;bless&quot;, &quot;heal&quot; }, { &quot;energy&quot;, &quot;beam:energy&quot; },
+}
+
+-- === 3. per soort (als er niets matcht) ====================================
+local KIND_DEFAULT = {
+	weapon = &quot;shoot&quot;,
+	vehicle = &quot;vehicle&quot;,
+	car = &quot;vehicle&quot;,
+	boat = &quot;vehicle&quot;,
+	train = &quot;vehicle&quot;,
+	tank = &quot;vehicle&quot;,
+	bike = &quot;vehicle&quot;,
+	rocket = &quot;vehicle&quot;,
+	construction = &quot;vehicle&quot;,
+	aircraft = &quot;aircraft&quot;,
+	drone = &quot;aircraft&quot;,
+	mech = &quot;aircraft&quot;,
+	structure = &quot;build&quot;,
+	disaster = &quot;explode&quot;,
+	buff = &quot;buff:speed&quot;,
+	element = &quot;elementburst&quot;,
+	power = &quot;blink&quot;,
+	summon = &quot;summon&quot;,
+	creature = &quot;summon&quot;,
+	item = &quot;loot&quot;,
+	event = &quot;lightshow&quot;,
+	mobility = &quot;buff:speed&quot;,
+	counter = &quot;dispel&quot;,
+	gadget = &quot;shoot&quot;,
+	trap = &quot;device:trap&quot;,
+	portal = &quot;device:portal&quot;,
+	shield = &quot;device:shield&quot;,
+	active = &quot;prop&quot;,
+	generic = &quot;prop&quot;,
+}
+
+-- === 4. kleur per element ==================================================
+local ELEMENT_WORDS = {
+	fire = &quot;oranje&quot;, flame = &quot;oranje&quot;, lava = &quot;oranje&quot;, burn = &quot;oranje&quot;, inferno = &quot;oranje&quot;,
+	ice = &quot;ijs&quot;, frost = &quot;ijs&quot;, snow = &quot;ijs&quot;, freeze = &quot;ijs&quot;, cryo = &quot;ijs&quot;, blizzard = &quot;ijs&quot;,
+	water = &quot;blauw&quot;, flood = &quot;blauw&quot;, wave = &quot;blauw&quot;, tsunami = &quot;blauw&quot;, rain = &quot;blauw&quot;,
+	lightning = &quot;geel&quot;, thunder = &quot;geel&quot;, storm = &quot;geel&quot;, bolt = &quot;geel&quot;,
+	nature = &quot;groen&quot;, plant = &quot;groen&quot;, vine = &quot;groen&quot;, heal = &quot;groen&quot;, poison = &quot;groen&quot;, acid = &quot;groen&quot;,
+	shadow = &quot;paars&quot;, void = &quot;paars&quot;, dark = &quot;paars&quot;, gravity = &quot;paars&quot;, cosmic = &quot;paars&quot;,
+	light = &quot;wit&quot;, holy = &quot;wit&quot;, angel = &quot;wit&quot;, sun = &quot;geel&quot;, star = &quot;wit&quot;,
+	tech = &quot;staal&quot;, robot = &quot;staal&quot;, mech = &quot;staal&quot;, cyber = &quot;staal&quot;, laser = &quot;cyaan&quot;, energy = &quot;cyaan&quot;,
+	time = &quot;geel&quot;, clock = &quot;geel&quot;, hourglass = &quot;geel&quot;,
+	sound = &quot;roze&quot;, sonic = &quot;roze&quot;, music = &quot;roze&quot;, disco = &quot;roze&quot;,
+	earth = &quot;bruin&quot;, rock = &quot;bruin&quot;, sand = &quot;bruin&quot;,
+}
+
+local function normalise(text)
+	text = (text or &quot;&quot;):lower()
+	text = text:gsub(&quot;[%-_]+&quot;, &quot; &quot;)
+	text = text:gsub(&quot;[^%w%s]&quot;, &quot; &quot;)
+	text = text:gsub(&quot;%s+&quot;, &quot; &quot;)
+	return text:gsub(&quot;^%s*(.-)%s*$&quot;, &quot;%1&quot;)
+end
+
+--- Tokens zonder cijfers: &quot;weapon-gun2-zoe&quot; -&gt; {&quot;weapon&quot;,&quot;gun&quot;,&quot;zoe&quot;}
+local function tokens(slug)
+	local out = {}
+	for token in normalise(slug):gmatch(&quot;%S+&quot;) do
+		local stripped = (token:gsub(&quot;%d+$&quot;, &quot;&quot;))
+		if stripped ~= &quot;&quot; then
+			out[#out + 1] = stripped
+		end
+	end
+	return out
+end
+
+local function hash01(text, salt)
+	local hash = 5381 + (salt or 0) * 131
+	for i = 1, #text do
+		hash = (hash * 33 + text:byte(i)) % 2147483647
+	end
+	return (hash % 1000) / 1000
+end
+
+--- Woord gevonden? Korte woorden (&lt;= 4 letters) moeten een heel woord zijn,
+--- langere mogen ook een begin zijn (&quot;invisib&quot; -&gt; invisible, &quot;vlieg&quot; -&gt; vliegtuig).
+local function contains(haystack, word)
+	if #word &gt;= 5 then
+		return haystack:find(&quot;%f[%a]&quot; .. word) ~= nil
+	end
+	return haystack:find(&quot;%f[%a]&quot; .. word .. &quot;%f[%A]&quot;) ~= nil
+end
+
+local function splitVerb(spec)
+	local verb, param = spec:match(&quot;^(.-):(.*)$&quot;)
+	if not verb then
+		return spec, nil
+	end
+	return verb, param
+end
+
+--- Duur per verb (seconden); de executor gebruikt dit voor opruimen.
+local DURATION = {
+	slash = 0.8, shoot = 3, explode = 2.5, beam = 1.2, strike = 6, weather = 12,
+	quake = 5, flood = 14, summon = 45, clone = 20, freeze = 8, plague = 12,
+	gravity = 7, pull = 8, time = 10, mind = 14, invisible = 12, buff = 22,
+	blink = 1, flight = 25, heal = 5, loot = 60, soundwave = 2.5, lightshow = 12,
+	sport = 60, mutate = 25, elementburst = 3.5, supernova = 6, dispel = 1,
+	prop = 12, build = 120, vehicle = 90, aircraft = 90, device = 90, weapon_tool = 120,
+}
+
+-- === 5. de classifier ======================================================
+--- Geeft (verb, spec). spec bevat power/radius/duration/count/element/color.
+function VerbTable.classify(word)
+	word = word or {}
+	local slug = word.slug or &quot;&quot;
+	local haystack = &quot; &quot; .. normalise(slug)
+	if word.persona and word.persona ~= &quot;&quot; then
+		haystack = haystack .. &quot; &quot; .. normalise(word.persona)
+	end
+	for _, alias in ipairs(word.aliases or {}) do
+		haystack = haystack .. &quot; &quot; .. normalise(alias)
+	end
+	haystack = haystack .. &quot; &quot;
+
+	-- meervoud erbij: &quot;tanks&quot; moet ook &quot;tank&quot; vinden
+	local singular = {}
+	for word2 in haystack:gmatch(&quot;%S+&quot;) do
+		local stripped = word2:gsub(&quot;s$&quot;, &quot;&quot;)
+		if stripped ~= word2 and #stripped &gt; 3 then
+			singular[#singular + 1] = stripped
+		end
+	end
+	if #singular &gt; 0 then
+		haystack = haystack .. table.concat(singular, &quot; &quot;) .. &quot; &quot;
+	end
+
+	local tokenList = tokens(slug)
+	local source, spec
+	if #tokenList &gt;= 2 then
+		spec = FAMILY[tokenList[1] .. &quot; &quot; .. tokenList[2]]
+		if spec then
+			source = &quot;family&quot;
+		end
+	end
+	if not spec and tokenList[1] and FAMILY_ONE[tokenList[1]] then
+		spec = FAMILY_ONE[tokenList[1]]
+		source = &quot;family&quot;
+	end
+	if not spec then
+		for _, rule in ipairs(KEYWORDS) do
+			if contains(haystack, rule[1]) then
+				spec = rule[2]
+				source = &quot;keyword&quot;
+				break
+			end
+		end
+	end
+	-- lange slugs: probeer ook de losse tokens (&quot;mega-swordxtra&quot;)
+	if not spec then
+		for _, token in ipairs(tokenList) do
+			for _, rule in ipairs(KEYWORDS) do
+				if token == rule[1] then
+					spec = rule[2]
+					source = &quot;keyword&quot;
+					break
+				end
+			end
+			if spec then
+				break
+			end
+		end
+	end
+	if not spec and word.kind and KIND_DEFAULT[word.kind] then
+		spec = KIND_DEFAULT[word.kind]
+		source = &quot;kind&quot;
+	end
+	if not spec then
+		spec = &quot;prop&quot;
+		source = &quot;fallback&quot;
+	end
+
+	local verb, param = splitVerb(spec)
+
+	-- kleur: eerst uit de slug, dan per verb
+	local color = nil
+	for word2, colorName in pairs(ELEMENT_WORDS) do
+		if contains(haystack, word2) then
+			color = colorName
+			break
+		end
+	end
+	if not color and param and ELEMENT_WORDS[param] then
+		color = ELEMENT_WORDS[param]
+	end
+	if not color then
+		local meta = VerbTable.VERBS[verb]
+		color = meta and meta.color or &quot;wit&quot;
+	end
+
+	local seed = hash01(slug, 3)
+	local duration = (DURATION[verb] or 6) * (0.85 + 0.3 * hash01(slug, 7))
+	if word.duration and word.duration &gt; duration then
+		duration = word.duration
+	end
+
+	return verb, {
+		verb = verb,
+		param = param,
+		source = source,
+		power = 0.75 + hash01(slug, 11) * 0.9,
+		radius = 8 + hash01(slug, 13) * 10,
+		duration = duration,
+		count = 2 + math.floor(hash01(slug, 17) * 4),
+		color = color,
+		rgb = VerbTable.COLORS[color] or VerbTable.COLORS.wit,
+		seed = seed,
+	}
+end
+
+function VerbTable.label(verb)
+	local meta = VerbTable.VERBS[verb]
+	return meta and meta.label or tostring(verb)
+end
+
+return VerbTable
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX0000002D">
 				<Properties>
 					<string name="Name">WordDatabase</string>
 					<ProtectedString name="Source">--!nolint
@@ -11365,7 +11979,7 @@ return WordDatabase
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000002C">
+			<Item class="ModuleScript" referent="RBX0000002E">
 				<Properties>
 					<string name="Name">WordResolver</string>
 					<ProtectedString name="Source">--[[
@@ -11896,6 +12510,7 @@ local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
 local Workspace = game:GetService(&quot;Workspace&quot;)
 
 local Config = require(ReplicatedStorage.shared.Config)
+local VerbTable = require(ReplicatedStorage.shared.VerbTable)
 
 local Effects = {}
 
@@ -11928,6 +12543,8 @@ function Effects.init()
 	require(script.Parent.effects.weapon)
 	require(script.Parent.effects.device)
 	require(script.Parent.effects.generic)
+	-- De verb-engine is het standaardpad: ieder woord krijgt een echte actie.
+	require(script.Parent.effects.verb)
 end
 
 local function announce(word, player, extra)
@@ -11960,13 +12577,21 @@ function Effects.play(player, word, ctx)
 	ctx.effects = Effects
 	ctx.folder = folder
 
+	-- Wat moet dit woord doen? (VerbTable is puur data, dus testbaar)
+	local verb, verbSpec = VerbTable.classify(word)
+	ctx.verb = verb
+	ctx.verbSpec = verbSpec
+
 	local kind = word.kind or &quot;generic&quot;
 	local handler = handlers[kind] or handlers.generic
 
-	-- Speciale slugs hebben voorrang op de soort-handler
+	-- Speciale slugs (fly, iq, bugy, ...) hebben voorrang;
+	-- daarna gaat ALLES door de verb-engine zodat elk woord echt iets doet.
 	local core = handlers.core
 	if core and core.handles and core.handles[word.slug] then
 		handler = core
+	elseif handlers.verb then
+		handler = handlers.verb
 	end
 
 	if not handler then
@@ -11987,9 +12612,14 @@ function Effects.play(player, word, ctx)
 	end
 
 	perPlayer[player] = countActive(player) + 1
-	announce(word, player)
+	announce(word, player, { verb = verb, label = VerbTable.label(verb) })
 
-	local duration = word.duration or 0
+	-- Woorden zonder eigen duration leven anders maar 1 seconde (dat was de
+	-- reden dat veel effecten &quot;niets leken te doen&quot;). Gebruik de verb-duur.
+	local duration = word.duration
+	if not duration or duration &lt; 1 then
+		duration = verbSpec and verbSpec.duration or 20
+	end
 	local model = typeof(result) == &quot;Instance&quot; and result or nil
 
 	if model then
@@ -12574,6 +13204,7 @@ local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
 local Config = require(ReplicatedStorage.shared.Config)
 local Remotes = require(ReplicatedStorage.shared.Remotes)
 local WordResolver = require(ReplicatedStorage.shared.WordResolver)
+local VerbTable = require(ReplicatedStorage.shared.VerbTable)
 
 local Effects = require(script.Parent.Effects)
 local PlayerState = require(script.Parent.PlayerState)
@@ -12699,6 +13330,7 @@ function RealityBar.init()
 		end
 
 		local ok, effect = Effects.play(player, result.word, { resolver = resolver })
+		local verb, verbSpec = VerbTable.classify(result.word)
 		local payload = {
 			status = &quot;cast&quot;,
 			input = raw,
@@ -12706,7 +13338,12 @@ function RealityBar.init()
 			score = result.score,
 			fuzzy = (result.score or 1) &lt; 0.995,
 			viaSynonym = result.viaSynonym,
+			verb = verb,
+			verbLabel = VerbTable.label(verb),
 		}
+		if ok then
+			payload.message = string.format(&quot;«%s» → %s&quot;, result.word.slug, VerbTable.label(verb))
+		end
 		if not ok then
 			payload.status = &quot;error&quot;
 			payload.message = type(effect) == &quot;string&quot; and effect or &quot;Effect mislukt.&quot;
@@ -14148,6 +14785,1908 @@ return Vehicle
 				</Item>
 				<Item class="ModuleScript" referent="RBX0000001D">
 					<Properties>
+						<string name="Name">verb</string>
+						<ProtectedString name="Source">--[[
+	verb.lua  —  Voert elk woord echt uit
+
+	VerbTable bepaalt WAT een woord doet (slash, shoot, weather, summon, ...).
+	Dit bestand bepaalt HOE: elke verb is echte gameplay — schade, knockback,
+	bevriezen, vliegen, terrein wegblazen, water, munten, een metgezel die je
+	vijanden aanvalt. Geen &quot;dode bol&quot; meer.
+
+	Belangrijk: elke verb ruimt zichzelf op (task.delay / loop met deadline) en
+	geeft `true` terug, zodat Effects.play het resultaat niet na 1 seconde
+	opruimt. Modellen komen in Workspace.Effects en hebben Attributes
+	(WordSlug, Owner, Verb) voor de &quot;iq&quot;-HUD en Total Freeze.
+]]
+
+local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
+local RunService = game:GetService(&quot;RunService&quot;)
+local Players = game:GetService(&quot;Players&quot;)
+local TweenService = game:GetService(&quot;TweenService&quot;)
+local Workspace = game:GetService(&quot;Workspace&quot;)
+
+local Config = require(ReplicatedStorage.shared.Config)
+local Build = require(ReplicatedStorage.shared.Build)
+local Effects = require(script.Parent.Parent.Effects)
+
+local Verb = {}
+
+-- === helpers ===============================================================
+
+local function colorOf(spec)
+	local rgb = spec.rgb or { 240, 245, 255 }
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+local function rootOf(player)
+	local character = player and player.Character
+	return character and character:FindFirstChild(&quot;HumanoidRootPart&quot;), character
+end
+
+local function originOf(player)
+	local root = rootOf(player)
+	return root and root.Position or Vector3.new(0, 10, 0), root
+end
+
+local function forwardOf(root, fallback)
+	if root then
+		local look = root.CFrame.LookVector
+		return Vector3.new(look.X, 0, look.Z).Unit
+	end
+	return fallback or Vector3.new(0, 0, -1)
+end
+
+local function newModel(ctx, suffix)
+	local model = Instance.new(&quot;Model&quot;)
+	model.Name = string.format(&quot;%s_%s%s&quot;, ctx.word.slug, ctx.player.Name, suffix or &quot;&quot;)
+	model:SetAttribute(&quot;WordSlug&quot;, ctx.word.slug)
+	model:SetAttribute(&quot;Owner&quot;, ctx.player.Name)
+	model:SetAttribute(&quot;Verb&quot;, ctx.verb)
+	model.Parent = ctx.folder
+	return model
+end
+
+local function fadeAndDestroy(part, seconds)
+	task.spawn(function()
+		local steps = math.max(3, math.floor((seconds or 0.6) / 0.06))
+		for _ = 1, steps do
+			if not part.Parent then
+				return
+			end
+			part.Transparency = math.min(1, part.Transparency + 1 / steps)
+			task.wait((seconds or 0.6) / steps)
+		end
+		if part.Parent then
+			part:Destroy()
+		end
+	end)
+end
+
+local function flash(model, position, color, size, seconds)
+	local part = Build.part({
+		parent = model,
+		name = &quot;Flash&quot;,
+		size = size or Vector3.new(6, 6, 6),
+		position = position,
+		color = color,
+		material = Enum.Material.Neon,
+		shape = Enum.PartType.Ball,
+		anchored = true,
+		transparency = 0.15,
+	})
+	local light = Instance.new(&quot;PointLight&quot;)
+	light.Color = color
+	light.Range = math.max(12, (size and size.X or 6) * 2)
+	light.Brightness = 2
+	light.Parent = part
+	fadeAndDestroy(part, seconds or 0.5)
+	return part
+end
+
+local function debris(model, position, color, count, speed)
+	for i = 1, (count or 8) do
+		local piece = Build.part({
+			parent = model,
+			name = &quot;Debris&quot; .. i,
+			size = Vector3.new(1, 1, 1) * (0.4 + math.random()),
+			position = position + Vector3.new(math.random(-3, 3), math.random(0, 3), math.random(-3, 3)),
+			color = color,
+			material = Enum.Material.Slate,
+			anchored = false,
+			canCollide = false,
+		})
+		piece.AssemblyLinearVelocity = Vector3.new(
+			math.random(-10, 10),
+			math.random(6, 14),
+			math.random(-10, 10)
+		) * (speed or 1)
+		piece.AssemblyAngularVelocity = Vector3.new(math.random(-8, 8), math.random(-8, 8), math.random(-8, 8))
+		task.delay(2.5, function()
+			if piece.Parent then
+				piece:Destroy()
+			end
+		end)
+	end
+end
+
+local function raycastDown(position)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = {}
+	for _, name in ipairs({ &quot;Effects&quot;, &quot;Chunks&quot; }) do
+		local found = Workspace:FindFirstChild(name)
+		if found then
+			ignore[#ignore + 1] = found
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+	local result = Workspace:Raycast(position + Vector3.new(0, 60, 0), Vector3.new(0, -400, 0), params)
+	if result then
+		return result.Position
+	end
+	return position
+end
+
+local function groundHeight(position)
+	return raycastDown(position).Y
+end
+
+local function safeZone(character)
+	return character and character:GetAttribute(&quot;InSafeZone&quot;) == true
+end
+
+--- Alle spelers (behalve de eigenaar) binnen `radius` van `center`.
+local function targetsNear(center, radius, ownerPlayer, includeSelf)
+	local out = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if includeSelf or player ~= ownerPlayer then
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+			local root = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
+			if humanoid and root and humanoid.Health &gt; 0 then
+				local distance = (root.Position - center).Magnitude
+				if distance &lt;= radius then
+					out[#out + 1] = {
+						player = player,
+						character = character,
+						humanoid = humanoid,
+						root = root,
+						distance = distance,
+					}
+				end
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.distance &lt; b.distance
+	end)
+	return out
+end
+
+local function damage(entry, amount, ctx, knockDirection, knockPower)
+	if not entry or not entry.humanoid or entry.humanoid.Health &lt;= 0 then
+		return 0
+	end
+	if safeZone(entry.character) then
+		return 0
+	end
+	local defense = entry.player:GetAttribute(&quot;BuffDefense&quot;) or 1
+	local final = amount * (defense &gt; 1 and 1 / defense or 1)
+	entry.humanoid:TakeDamage(final)
+	if knockDirection and entry.root then
+		local dir = knockDirection
+		if dir.Magnitude &lt; 0.01 then
+			dir = Vector3.new(0, 1, 0)
+		end
+		entry.root.AssemblyLinearVelocity = entry.root.AssemblyLinearVelocity
+			+ dir.Unit * (knockPower or 20)
+			+ Vector3.new(0, math.min(30, (knockPower or 20) * 0.4), 0)
+	end
+	return final
+end
+
+local function distanceToSegment(point, a, b)
+	local ab = b - a
+	local t = math.clamp((point - a):Dot(ab) / math.max(ab:Dot(ab), 0.001), 0, 1)
+	return (point - (a + ab * t)).Magnitude
+end
+
+local function timedAttribute(player, name, value, seconds, restore)
+	player:SetAttribute(name, value)
+	task.delay(seconds, function()
+		player:SetAttribute(name, restore or 1)
+	end)
+end
+
+local function loopFor(seconds, step, callback)
+	task.spawn(function()
+		local deadline = os.clock() + seconds
+		while os.clock() &lt; deadline do
+			local ok, err = pcall(callback)
+			if not ok then
+				warn(&quot;[Verb] loop: &quot; .. tostring(err))
+				return
+			end
+			task.wait(step)
+		end
+	end)
+end
+
+local function auraOn(ctx, color, rate, duration, size)
+	local root = rootOf(ctx.player)
+	if not root then
+		return nil
+	end
+	local aura = Build.part({
+		parent = ctx.player.Character,
+		name = &quot;VerbAura&quot;,
+		size = Vector3.new(size or 7, size or 7, size or 7),
+		cframe = root.CFrame,
+		color = color,
+		material = Enum.Material.Neon,
+		shape = Enum.PartType.Ball,
+		transparency = 0.85,
+		anchored = false,
+		canCollide = false,
+	})
+	aura.CanQuery = false
+	local weld = Instance.new(&quot;WeldConstraint&quot;)
+	weld.Part0 = root
+	weld.Part1 = aura
+	weld.Parent = aura
+	Build.particles(aura, {
+		rate = rate or 30,
+		color = ColorSequence.new(color),
+		sizeStart = 1.1,
+		glow = 1,
+	})
+	local light = Instance.new(&quot;PointLight&quot;)
+	light.Color = color
+	light.Range = 20
+	light.Brightness = 1.6
+	light.Parent = aura
+	task.delay(duration, function()
+		if aura.Parent then
+			aura:Destroy()
+		end
+	end)
+	return aura
+end
+
+--- Uitdijende ring (schokgolf, explosie, geluid).
+local function ringPulse(model, position, color, radius, seconds)
+	local part = Build.part({
+		parent = model,
+		name = &quot;Ring&quot;,
+		size = Vector3.new(4, 1, 4),
+		position = position,
+		color = color,
+		material = Enum.Material.Neon,
+		shape = Enum.PartType.Cylinder,
+		anchored = true,
+		transparency = 0.35,
+	})
+	part.CanQuery = false
+	part.CanCollide = false
+	part.Orientation = Vector3.new(0, 0, 90)
+	task.spawn(function()
+		local steps = 18
+		for _ = 1, steps do
+			if not part.Parent then
+				return
+			end
+			local scale = radius / steps
+			part.Size = Vector3.new(part.Size.X + scale, 0.6, part.Size.Z + scale)
+			part.Transparency = math.min(1, part.Transparency + 0.04)
+			task.wait((seconds or 0.6) / steps)
+		end
+		if part.Parent then
+			part:Destroy()
+		end
+	end)
+	return part
+end
+
+--- Terrein wegblazen (krater). Alleen als de wereld uit Terrain bestaat.
+local function crater(position, radius)
+	local ok = pcall(function()
+		Workspace.Terrain:FillBall(position, radius, Enum.Material.Air)
+	end)
+	return ok
+end
+
+-- === verb-implementaties ===================================================
+
+local VERBS = {}
+
+-- 1. slash: alles voor je raken --------------------------------------------
+function VERBS.slash(ctx, spec)
+	local model = newModel(ctx, &quot;_slash&quot;)
+	local position, root = originOf(ctx.player)
+	local look = forwardOf(root)
+	local color = colorOf(spec)
+	local reach = 10 + spec.radius * 0.4
+
+	for i = 1, 5 do
+		local angle = math.rad(-40 + i * 16)
+		local direction = (CFrame.new(Vector3.zero, look) * CFrame.Angles(0, angle, 0)).LookVector
+		local arc = Build.part({
+			parent = model,
+			name = &quot;Arc&quot; .. i,
+			size = Vector3.new(0.5, 7, reach),
+			cframe = CFrame.new(position + direction * (reach * 0.45) + Vector3.new(0, 1, 0), position + direction * reach),
+			color = color,
+			material = Enum.Material.Neon,
+			anchored = true,
+			transparency = 0.35,
+		})
+		arc.CanQuery = false
+		fadeAndDestroy(arc, 0.45)
+	end
+
+	local hits = 0
+	for _, entry in ipairs(targetsNear(position, reach, ctx.player)) do
+		local toTarget = (entry.root.Position - position)
+		if toTarget.Magnitude &lt; 0.1 or Vector3.new(toTarget.X, 0, toTarget.Z).Unit:Dot(look) &gt; 0.25 then
+			damage(entry, 26 * spec.power, ctx, toTarget, 55 * spec.power)
+			hits = hits + 1
+		end
+	end
+	if hits == 0 then
+		debris(model, position + look * reach * 0.6, color, 4, 0.8)
+	end
+	return true
+end
+
+-- 2. shoot: projectiel ------------------------------------------------------
+function VERBS.shoot(ctx, spec)
+	local model = newModel(ctx, &quot;_shot&quot;)
+	local position, root = originOf(ctx.player)
+	local look = forwardOf(root)
+	local color = colorOf(spec)
+	local start = position + look * 4 + Vector3.new(0, 1, 0)
+
+	local shell = Build.part({
+		parent = model,
+		name = &quot;Projectiel&quot;,
+		size = Vector3.new(1.2, 1.2, 3),
+		cframe = CFrame.new(start, start + look),
+		color = color,
+		material = Enum.Material.Neon,
+		anchored = false,
+		canCollide = false,
+		canTouch = true,
+	})
+	shell.CanQuery = false
+	shell.AssemblyLinearVelocity = look * 240
+	Build.particles(shell, {
+		rate = 60,
+		color = ColorSequence.new(color),
+		sizeStart = 0.8,
+		glow = 1,
+	})
+
+	local exploded = false
+	local function impact(where)
+		if exploded then
+			return
+		end
+		exploded = true
+		flash(model, where, color, Vector3.new(9, 9, 9), 0.4)
+		debris(model, where, color, 6, 1)
+		for _, entry in ipairs(targetsNear(where, 12, ctx.player)) do
+			damage(entry, 30 * spec.power, ctx, entry.root.Position - where, 45)
+		end
+		if shell.Parent then
+			shell:Destroy()
+		end
+	end
+
+	shell.Touched:Connect(function(hit)
+		local character = hit:FindFirstAncestorOfClass(&quot;Model&quot;)
+		local humanoid = character and character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+		if humanoid and character ~= ctx.player.Character then
+			impact(shell.Position)
+		elseif hit:IsA(&quot;BasePart&quot;) and hit.Name ~= &quot;Projectiel&quot; then
+			impact(shell.Position)
+		end
+	end)
+
+	task.delay(3, function()
+		if shell.Parent then
+			impact(shell.Position)
+		end
+	end)
+	return true
+end
+
+-- 3. explode: explosie + krater --------------------------------------------
+function VERBS.explode(ctx, spec)
+	local model = newModel(ctx, &quot;_boom&quot;)
+	local position, root = originOf(ctx.player)
+	local look = forwardOf(root)
+	local color = colorOf(spec)
+	local radius = 14 + spec.radius
+
+	local spot = raycastDown(position + look * 22) + Vector3.new(0, 1.5, 0)
+	flash(model, spot, color, Vector3.new(radius, radius, radius), 0.7)
+	debris(model, spot, color, 14, 1.6)
+	ringPulse(model, spot, color, radius * 2.4, 0.7)
+
+	crater(spot, radius * 0.55)
+
+	for _, entry in ipairs(targetsNear(spot, radius, ctx.player)) do
+		local falloff = 1 - (entry.distance / radius) * 0.6
+		damage(entry, 55 * spec.power * falloff, ctx, entry.root.Position - spot, 70 * falloff)
+	end
+	return true
+end
+
+-- 4. beam: laserstraal ------------------------------------------------------
+function VERBS.beam(ctx, spec)
+	local model = newModel(ctx, &quot;_beam&quot;)
+	local position, root = originOf(ctx.player)
+	local look = forwardOf(root)
+	local color = colorOf(spec)
+	local length = 140 + spec.radius * 3
+	local start = position + Vector3.new(0, 2, 0)
+	local finish = start + look * length
+
+	local beam = Build.part({
+		parent = model,
+		name = &quot;Straal&quot;,
+		size = Vector3.new(2.4, 2.4, length),
+		cframe = CFrame.new(start + look * length / 2, finish),
+		color = color,
+		material = Enum.Material.Neon,
+		anchored = true,
+		transparency = 0.25,
+	})
+	beam.CanQuery = false
+	local glow = Build.part({
+		parent = model,
+		name = &quot;StraalGlow&quot;,
+		size = Vector3.new(7, 7, length),
+		cframe = beam.CFrame,
+		color = color,
+		material = Enum.Material.ForceField,
+		anchored = true,
+		transparency = 0.75,
+	})
+	glow.CanQuery = false
+	fadeAndDestroy(beam, 0.7)
+	fadeAndDestroy(glow, 0.7)
+
+	for _, entry in ipairs(targetsNear(position, length, ctx.player)) do
+		local distance = distanceToSegment(entry.root.Position, start, finish)
+		if distance &lt;= 6 then
+			damage(entry, 34 * spec.power, ctx, look, 30)
+		end
+	end
+	return true
+end
+
+-- 5. strike: aanval uit de lucht -------------------------------------------
+function VERBS.strike(ctx, spec)
+	local model = newModel(ctx, &quot;_strike&quot;)
+	local position, root = originOf(ctx.player)
+	local look = forwardOf(root)
+	local color = colorOf(spec)
+	local center = raycastDown(position + look * 28)
+	local count = math.max(3, spec.count)
+
+	for i = 1, count do
+		task.delay(i * 0.22, function()
+			if not model.Parent then
+				return
+			end
+			local offset = Vector3.new(math.random(-16, 16), 0, math.random(-16, 16))
+			local target = center + offset
+			local start = target + Vector3.new(0, 130, 0)
+
+			local rock = Build.part({
+				parent = model,
+				name = &quot;Meteoor&quot; .. i,
+				size = Vector3.new(5, 5, 5),
+				position = start,
+				color = color,
+				material = Enum.Material.Neon,
+				shape = Enum.PartType.Ball,
+				anchored = true,
+			})
+			rock.CanQuery = false
+			Build.particles(rock, {
+				rate = 70,
+				color = ColorSequence.new(color),
+				sizeStart = 1.6,
+				glow = 1,
+			})
+
+			local steps = 30
+			for step = 1, steps do
+				if not rock.Parent then
+					return
+				end
+				rock.Position = start:Lerp(target, step / steps)
+				task.wait(0.01)
+			end
+			if rock.Parent then
+				rock:Destroy()
+			end
+			flash(model, target, color, Vector3.new(16, 16, 16), 0.4)
+			debris(model, target, color, 10, 1.4)
+			crater(target, 6 + spec.radius * 0.3)
+			for _, entry in ipairs(targetsNear(target, 16, ctx.player)) do
+				damage(entry, 40 * spec.power, ctx, entry.root.Position - target, 55)
+			end
+		end)
+	end
+	return true
+end
+
+
+-- 6. weather: regen van vuur/ijs/bliksem/zuur/zand ---------------------------
+local WEATHER = {
+	fire = { color = Color3.fromRGB(255, 130, 40), damage = 22, status = &quot;burn&quot; },
+	lightning = { color = Color3.fromRGB(255, 235, 120), damage = 30, status = &quot;zap&quot; },
+	snow = { color = Color3.fromRGB(210, 240, 255), damage = 12, status = &quot;freeze&quot; },
+	acid = { color = Color3.fromRGB(150, 255, 110), damage = 18, status = &quot;plague&quot; },
+	sand = { color = Color3.fromRGB(230, 200, 130), damage = 14, status = &quot;slow&quot; },
+	rain = { color = Color3.fromRGB(130, 190, 255), damage = 10, status = &quot;slow&quot; },
+	ice = { color = Color3.fromRGB(190, 235, 255), damage = 12, status = &quot;freeze&quot; },
+}
+
+function VERBS.weather(ctx, spec)
+	local model = newModel(ctx, &quot;_weather&quot;)
+	local position = originOf(ctx.player)
+	local config = WEATHER[spec.param] or WEATHER.rain
+	local color = config.color
+	local radius = 46 + spec.radius
+	local duration = spec.duration
+
+	-- donkere wolk boven het gebied
+	local cloud = Build.part({
+		parent = model,
+		name = &quot;Wolk&quot;,
+		size = Vector3.new(radius * 2, 6, radius * 2),
+		position = position + Vector3.new(0, 60, 0),
+		color = config.color,
+		material = Enum.Material.SmoothPlastic,
+		anchored = true,
+		transparency = 0.55,
+	})
+	cloud.CanQuery = false
+	Build.particles(cloud, {
+		rate = 120,
+		color = ColorSequence.new(config.color),
+		sizeStart = 2.4,
+		glow = 0.4,
+	})
+	task.delay(duration, function()
+		if cloud.Parent then
+			cloud:Destroy()
+		end
+	end)
+
+	loopFor(duration, 0.30, function()
+		if not model.Parent then
+			return
+		end
+		local offset = Vector3.new(math.random(-radius, radius), 0, math.random(-radius, radius))
+		local target = raycastDown(position + offset)
+		local drop = Build.part({
+			parent = model,
+			name = &quot;Drop&quot;,
+			size = Vector3.new(1.6, 1.6, 1.6),
+			position = target + Vector3.new(0, 55, 0),
+			color = config.color,
+			material = Enum.Material.Neon,
+			shape = Enum.PartType.Ball,
+			anchored = true,
+		})
+		drop.CanQuery = false
+		task.spawn(function()
+			local steps = 12
+			for step = 1, steps do
+				if not drop.Parent then
+					return
+				end
+				drop.Position = target + Vector3.new(0, 55 * (1 - step / steps), 0)
+				task.wait(0.01)
+			end
+			if drop.Parent then
+				drop:Destroy()
+			end
+			for _, entry in ipairs(targetsNear(target, 9, ctx.player)) do
+				damage(entry, config.damage * spec.power, ctx, nil, 0)
+				if config.status == &quot;freeze&quot; then
+					entry.player:SetAttribute(&quot;Slowed&quot;, true)
+					task.delay(2, function()
+						entry.player:SetAttribute(&quot;Slowed&quot;, nil)
+					end)
+				end
+			end
+		end)
+	end)
+	return true
+end
+
+-- 7. quake -----------------------------------------------------------------
+function VERBS.quake(ctx, spec)
+	local model = newModel(ctx, &quot;_quake&quot;)
+	local position = originOf(ctx.player)
+	local color = colorOf(spec)
+
+	for i = 1, math.max(3, spec.count) do
+		task.delay(i * 0.3, function()
+			if not model.Parent then
+				return
+			end
+			local offset = Vector3.new(math.random(-28, 28), 0, math.random(-28, 28))
+			local spot = raycastDown(position + offset)
+			flash(model, spot, color, Vector3.new(10, 10, 10), 0.5)
+			debris(model, spot, color, 12, 1.5)
+			crater(spot, 8 + spec.radius * 0.4)
+		end)
+	end
+
+	for _, entry in ipairs(targetsNear(position, 40, ctx.player)) do
+		damage(entry, 18 * spec.power, ctx, Vector3.new(math.random(-1, 1), 1, math.random(-1, 1)), 60)
+		entry.root.AssemblyAngularVelocity = Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
+	end
+	return true
+end
+
+-- 8. flood: water stijgt in het gebied -------------------------------------
+function VERBS.flood(ctx, spec)
+	local model = newModel(ctx, &quot;_flood&quot;)
+	local position = originOf(ctx.player)
+	local ground = groundHeight(position)
+	local radius = 34 + spec.radius
+	local height = 26
+	local color = colorOf(spec)
+
+	-- badkuip: vier doorzichtige wanden zodat het water blijft staan
+	for i = 1, 4 do
+		local angle = math.rad((i - 1) * 90)
+		local wall = Build.part({
+			parent = model,
+			name = &quot;Dam&quot; .. i,
+			size = Vector3.new(3, height + 10, radius * 2),
+			cframe = CFrame.new(position + Vector3.new(math.cos(angle), height / 2, math.sin(angle)) * radius)
+				* CFrame.Angles(0, angle, 0),
+			color = color,
+			material = Enum.Material.Glass,
+			anchored = true,
+			transparency = 0.82,
+			canCollide = true,
+		})
+		wall.CanQuery = false
+		task.delay(spec.duration, function()
+			if wall.Parent then
+				wall:Destroy()
+			end
+		end)
+	end
+
+	local waterMin = Vector3.new(position.X - radius, ground + 1, position.Z - radius)
+	local waterMax = Vector3.new(position.X + radius, ground + height, position.Z + radius)
+	pcall(function()
+		Workspace.Terrain:FillBlock(
+			CFrame.new((waterMin + waterMax) / 2),
+			waterMax - waterMin,
+			Enum.Material.Water
+		)
+	end)
+	task.delay(spec.duration, function()
+		pcall(function()
+			Workspace.Terrain:ClearRegion(waterMin, waterMax)
+		end)
+	end)
+
+	-- spelers in het water worden opgetild/meegesleurd
+	loopFor(spec.duration, 0.25, function()
+		for _, entry in ipairs(targetsNear(position, radius, ctx.player, true)) do
+			local root = entry.root
+			if root.Position.Y &lt; ground + height then
+				local push = (root.Position - position)
+				push = Vector3.new(push.X, 0, push.Z)
+				if push.Magnitude &gt; 0.1 then
+					push = push.Unit * 10
+				end
+				root.AssemblyLinearVelocity = Vector3.new(push.X, 12, push.Z)
+			end
+		end
+	end)
+	return true
+end
+
+-- 9. summon: metgezel die je vijanden aanvalt ------------------------------
+local SUMMON_STYLE = {
+	dragon = { color = Color3.fromRGB(220, 90, 255), size = 4.5, speed = 40, damage = 24 },
+	pet = { color = Color3.fromRGB(120, 230, 255), size = 2, speed = 34, damage = 12 },
+	monster = { color = Color3.fromRGB(120, 220, 110), size = 3.5, speed = 30, damage = 20 },
+	robot = { color = Color3.fromRGB(180, 200, 220), size = 3, speed = 32, damage = 18 },
+	ghost = { color = Color3.fromRGB(210, 220, 255), size = 3, speed = 26, damage = 14 },
+	undead = { color = Color3.fromRGB(140, 150, 120), size = 2.8, speed = 24, damage = 16 },
+	nature = { color = Color3.fromRGB(110, 220, 120), size = 3.2, speed = 22, damage = 15 },
+	alien = { color = Color3.fromRGB(160, 255, 180), size = 3, speed = 34, damage = 18 },
+	fire = { color = Color3.fromRGB(255, 140, 60), size = 3, speed = 36, damage = 22 },
+	wolf = { color = Color3.fromRGB(150, 150, 165), size = 2.4, speed = 42, damage = 16 },
+}
+
+function VERBS.summon(ctx, spec)
+	local style = SUMMON_STYLE[spec.param or &quot;&quot;] or {
+		color = colorOf(spec),
+		size = 2.5 + spec.power,
+		speed = 30,
+		damage = 18,
+	}
+	local model = newModel(ctx, &quot;_summon&quot;)
+	local position = originOf(ctx.player)
+
+	local body = Build.part({
+		parent = model,
+		name = &quot;Lijf&quot;,
+		size = Vector3.new(style.size, style.size, style.size * 1.4),
+		position = position + Vector3.new(0, 6, -6),
+		color = style.color,
+		material = Enum.Material.Neon,
+		anchored = true,
+	})
+	body.CanQuery = false
+	local head = Build.part({
+		parent = model,
+		name = &quot;Kop&quot;,
+		size = Vector3.new(style.size * 0.8, style.size * 0.8, style.size * 0.8),
+		position = body.Position + Vector3.new(0, style.size * 0.7, -style.size * 0.5),
+		color = style.color,
+		material = Enum.Material.Neon,
+		shape = Enum.PartType.Ball,
+		anchored = true,
+	})
+	head.CanQuery = false
+	local eyeLeft = Build.part({
+		parent = model,
+		name = &quot;Oog&quot;,
+		size = Vector3.new(0.35, 0.35, 0.35),
+		position = head.Position + Vector3.new(-style.size * 0.2, 0.1, -style.size * 0.35),
+		color = Color3.fromRGB(20, 20, 25),
+		anchored = true,
+		canCollide = false,
+	})
+	eyeLeft.CanQuery = false
+	local eyeRight = eyeLeft:Clone()
+	eyeRight.Position = head.Position + Vector3.new(style.size * 0.2, 0.1, -style.size * 0.35)
+	eyeRight.Parent = model
+
+	Build.label(head, string.format(&quot;«%s»&quot;, ctx.word.slug), style.color)
+	Build.particles(body, {
+		rate = 30,
+		color = ColorSequence.new(style.color),
+		sizeStart = 1,
+		glow = 0.8,
+	})
+
+	model.PrimaryPart = body
+	local deadline = os.clock() + spec.duration
+	local nextHit = 0
+
+	task.spawn(function()
+		while os.clock() &lt; deadline and model.Parent do
+			local nearest, nearestDistance
+			for _, entry in ipairs(targetsNear(body.Position, 140, ctx.player)) do
+				if not nearestDistance or entry.distance &lt; nearestDistance then
+					nearest, nearestDistance = entry, entry.distance
+				end
+			end
+			local targetPosition
+			if nearest then
+				targetPosition = nearest.root.Position
+			else
+				local root = rootOf(ctx.player)
+				targetPosition = (root and root.Position or body.Position) + Vector3.new(0, 6, 0)
+			end
+
+			local current = body.Position
+			local direction = (targetPosition - current)
+			local distance = direction.Magnitude
+			if distance &gt; 3 then
+				local step = math.min(style.speed * 0.08, distance)
+				local newPosition = current + direction.Unit * step
+				body.CFrame = CFrame.new(newPosition, targetPosition)
+				head.Position = newPosition + Vector3.new(0, style.size * 0.7, 0)
+				eyeLeft.Position = head.Position + Vector3.new(-style.size * 0.2, 0.1, -style.size * 0.5)
+				eyeRight.Position = head.Position + Vector3.new(style.size * 0.2, 0.1, -style.size * 0.5)
+			end
+
+			if nearest and nearestDistance and nearestDistance &lt; 8 and os.clock() &gt; nextHit then
+				nextHit = os.clock() + 0.9
+				damage(nearest, style.damage * spec.power, ctx, nearest.root.Position - body.Position, 28)
+				flash(model, nearest.root.Position, style.color, Vector3.new(5, 5, 5), 0.25)
+			end
+			task.wait(0.08)
+		end
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+
+	return true
+end
+
+-- 10. clone: kopieën van jezelf die ontploffen ------------------------------
+function VERBS.clone(ctx, spec)
+	local model = newModel(ctx, &quot;_clone&quot;)
+	local position, root = originOf(ctx.player)
+	local character = ctx.player.Character
+	local bodyColors = character and character:FindFirstChildOfClass(&quot;BodyColors&quot;)
+	local skin = bodyColors and bodyColors.HeadColor3 or Color3.fromRGB(235, 210, 190)
+	local shirt = bodyColors and bodyColors.TorsoColor3 or Color3.fromRGB(70, 90, 140)
+	local count = math.max(2, math.min(4, spec.count))
+
+	for i = 1, count do
+		task.delay(i * 0.4, function()
+			if not model.Parent then
+				return
+			end
+			local offset = Vector3.new(math.random(-6, 6), 6, math.random(-6, 6))
+			local spawnAt = position + offset
+			local torso = Build.part({
+				parent = model,
+				name = &quot;Kloon&quot; .. i,
+				size = Vector3.new(2, 2, 1),
+				position = spawnAt,
+				color = shirt,
+				material = Enum.Material.SmoothPlastic,
+				anchored = true,
+			})
+			torso.CanQuery = false
+			local head = Build.part({
+				parent = model,
+				name = &quot;KloonKop&quot; .. i,
+				size = Vector3.new(1.4, 1.4, 1.4),
+				position = spawnAt + Vector3.new(0, 1.8, 0),
+				color = skin,
+				shape = Enum.PartType.Ball,
+				anchored = true,
+			})
+			head.CanQuery = false
+			Build.label(head, &quot;KLOON&quot;, colorOf(spec))
+			Build.particles(torso, {
+				rate = 40,
+				color = ColorSequence.new(colorOf(spec)),
+				sizeStart = 1,
+				glow = 0.8,
+			})
+
+			-- vliegt naar de dichtstbijzijnde vijand en ontploft
+			local deadline = os.clock() + 8
+			local exploded = false
+			while os.clock() &lt; deadline and model.Parent and not exploded do
+				local nearest, nearestDistance
+				for _, entry in ipairs(targetsNear(torso.Position, 200, ctx.player)) do
+					if not nearestDistance or entry.distance &lt; nearestDistance then
+						nearest, nearestDistance = entry, entry.distance
+					end
+				end
+				if not nearest then
+					break
+				end
+				local direction = nearest.root.Position - torso.Position
+				local distance = direction.Magnitude
+				if distance &lt; 7 then
+					exploded = true
+					flash(model, torso.Position, colorOf(spec), Vector3.new(14, 14, 14), 0.45)
+					debris(model, torso.Position, colorOf(spec), 8, 1.2)
+					for _, entry in ipairs(targetsNear(torso.Position, 13, ctx.player)) do
+						damage(entry, 34 * spec.power, ctx, entry.root.Position - torso.Position, 50)
+					end
+					torso:Destroy()
+					head:Destroy()
+				else
+					local step = math.min(distance, 40 * 0.06)
+					local newPosition = torso.Position + direction.Unit * step
+					torso.Position = newPosition
+					head.Position = newPosition + Vector3.new(0, 1.8, 0)
+				end
+				task.wait(0.06)
+			end
+			if torso.Parent then
+				torso:Destroy()
+			end
+			if head.Parent then
+				head:Destroy()
+			end
+		end)
+	end
+
+	auraOn(ctx, colorOf(spec), 40, 1.2, 6)
+	return true
+end
+
+-- 11. freeze ---------------------------------------------------------------
+function VERBS.freeze(ctx, spec)
+	local model = newModel(ctx, &quot;_freeze&quot;)
+	local position = originOf(ctx.player)
+	local color = Color3.fromRGB(190, 235, 255)
+	local radius = 26 + spec.radius
+	local duration = math.max(3, spec.duration * 0.6)
+
+	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
+		if not safeZone(entry.character) then
+		local ice = Build.part({
+			parent = model,
+			name = &quot;Ijs&quot;,
+			size = Vector3.new(6, 8, 6),
+			position = entry.root.Position,
+			color = color,
+			material = Enum.Material.Ice,
+			anchored = true,
+			transparency = 0.25,
+			canCollide = true,
+		})
+		ice.CanQuery = false
+		pcall(function()
+			entry.root.Anchored = true
+		end)
+		damage(entry, 8 * spec.power, ctx, nil, 0)
+		task.delay(duration, function()
+			if ice.Parent then
+				ice:Destroy()
+			end
+			pcall(function()
+				if entry.root and entry.root.Parent then
+					entry.root.Anchored = false
+				end
+			end)
+		end)
+		end
+	end
+
+	ringPulse(model, position, color, radius * 2, 0.8)
+	task.delay(duration + 1, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 12. plague ---------------------------------------------------------------
+function VERBS.plague(ctx, spec)
+	local model = newModel(ctx, &quot;_plague&quot;)
+	local position = originOf(ctx.player)
+	local color = Color3.fromRGB(130, 230, 120)
+	local radius = 22 + spec.radius
+
+	local cloud = Build.part({
+		parent = model,
+		name = &quot;Gifwolk&quot;,
+		size = Vector3.new(radius, 14, radius),
+		position = position + Vector3.new(0, 6, 0),
+		color = color,
+		material = Enum.Material.Neon,
+		anchored = true,
+		transparency = 0.6,
+	})
+	cloud.CanQuery = false
+	cloud.CanCollide = false
+	Build.particles(cloud, {
+		rate = 100,
+		color = ColorSequence.new(color),
+		sizeStart = 2,
+		glow = 0.8,
+	})
+
+	loopFor(spec.duration, 0.8, function()
+		if not cloud.Parent then
+			return
+		end
+		for _, entry in ipairs(targetsNear(cloud.Position, radius * 0.8, ctx.player)) do
+			damage(entry, 9 * spec.power, ctx, nil, 0)
+			entry.player:SetAttribute(&quot;Poisoned&quot;, true)
+			task.delay(1.2, function()
+				entry.player:SetAttribute(&quot;Poisoned&quot;, nil)
+			end)
+		end
+	end)
+
+	task.delay(spec.duration, function()
+		if cloud.Parent then
+			cloud:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 13. gravity --------------------------------------------------------------
+function VERBS.gravity(ctx, spec)
+	local model = newModel(ctx, &quot;_gravity&quot;)
+	local position = originOf(ctx.player)
+	local color = Color3.fromRGB(180, 130, 255)
+	local radius = 34
+
+	local floaters = {}
+	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
+		if not safeZone(entry.character) then
+			floaters[#floaters + 1] = entry
+			pcall(function()
+				entry.humanoid.PlatformStand = true
+			end)
+		end
+	end
+
+	ringPulse(model, position + Vector3.new(0, 2, 0), color, radius * 2, 0.6)
+	loopFor(spec.duration, 0.1, function()
+		for _, entry in ipairs(floaters) do
+			if entry.root and entry.root.Parent then
+				entry.root.AssemblyLinearVelocity = Vector3.new(0, 18, 0)
+			end
+		end
+	end)
+
+	task.delay(spec.duration, function()
+		for _, entry in ipairs(floaters) do
+			pcall(function()
+				if entry.humanoid and entry.humanoid.Parent then
+					entry.humanoid.PlatformStand = false
+				end
+			end)
+		end
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 14. pull (void / blackhole) ----------------------------------------------
+function VERBS.pull(ctx, spec)
+	local model = newModel(ctx, &quot;_pull&quot;)
+	local position, root = originOf(ctx.player)
+	local look = forwardOf(root)
+	local color = Color3.fromRGB(150, 120, 255)
+	local center = raycastDown(position + look * 26) + Vector3.new(0, 8, 0)
+
+	local hole = Build.part({
+		parent = model,
+		name = &quot;ZwartGat&quot;,
+		size = Vector3.new(12, 12, 12),
+		position = center,
+		color = Color3.fromRGB(15, 10, 30),
+		material = Enum.Material.Neon,
+		shape = Enum.PartType.Ball,
+		anchored = true,
+	})
+	hole.CanQuery = false
+	hole.CanCollide = false
+	Build.particles(hole, {
+		rate = 150,
+		color = ColorSequence.new(color),
+		sizeStart = 1.6,
+		glow = 1,
+	})
+	ringPulse(model, center, color, 60, 1)
+
+	loopFor(spec.duration, 0.1, function()
+		for _, entry in ipairs(targetsNear(center, 70, ctx.player, true)) do
+			local direction = center - entry.root.Position
+			local distance = math.max(direction.Magnitude, 1)
+			entry.root.AssemblyLinearVelocity = entry.root.AssemblyLinearVelocity
+				+ direction.Unit * (38 / distance) * 6
+		end
+	end)
+
+	task.delay(spec.duration, function()
+		flash(model, center, color, Vector3.new(40, 40, 40), 0.6)
+		for _, entry in ipairs(targetsNear(center, 40, ctx.player)) do
+			damage(entry, 45 * spec.power, ctx, center - entry.root.Position, 60)
+		end
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 15. time: alles behalve jij gaat traag ------------------------------------
+function VERBS.time(ctx, spec)
+	local model = newModel(ctx, &quot;_time&quot;)
+	local position = originOf(ctx.player)
+	local color = Color3.fromRGB(255, 225, 90)
+
+	local slowies = {}
+	for _, entry in ipairs(targetsNear(position, 90, ctx.player)) do
+		if not safeZone(entry.character) then
+			slowies[#slowies + 1] = entry
+			entry.player:SetAttribute(&quot;Slowed&quot;, true)
+			pcall(function()
+				entry.humanoid.WalkSpeed = math.max(4, entry.humanoid.WalkSpeed * 0.35)
+			end)
+		end
+	end
+
+	local clockFace = Build.part({
+		parent = model,
+		name = &quot;Klok&quot;,
+		size = Vector3.new(30, 30, 1),
+		position = position + Vector3.new(0, 14, 0),
+		color = color,
+		material = Enum.Material.Neon,
+		shape = Enum.PartType.Cylinder,
+		anchored = true,
+		transparency = 0.55,
+	})
+	clockFace.CanQuery = false
+	clockFace.CanCollide = false
+	clockFace.Orientation = Vector3.new(0, 0, 90)
+	ringPulse(model, position, color, 80, 1)
+
+	task.delay(spec.duration, function()
+		for _, entry in ipairs(slowies) do
+			entry.player:SetAttribute(&quot;Slowed&quot;, nil)
+			pcall(function()
+				if entry.humanoid and entry.humanoid.Parent then
+					entry.humanoid.WalkSpeed = Config.Movement.walkSpeed
+				end
+			end)
+		end
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 16. mind: vijanden markeren ----------------------------------------------
+function VERBS.mind(ctx, spec)
+	local model = newModel(ctx, &quot;_mind&quot;)
+	local position = originOf(ctx.player)
+	local color = Color3.fromRGB(90, 170, 255)
+
+	local marked = 0
+	for _, entry in ipairs(targetsNear(position, 200, ctx.player)) do
+		marked = marked + 1
+		local highlight = Instance.new(&quot;Highlight&quot;)
+		highlight.Name = &quot;MindMark&quot;
+		highlight.Adornee = entry.character
+		highlight.FillColor = color
+		highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+		highlight.FillTransparency = 0.7
+		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		highlight.Parent = entry.character
+		entry.player:SetAttribute(&quot;Marked&quot;, true)
+		task.delay(spec.duration, function()
+			entry.player:SetAttribute(&quot;Marked&quot;, nil)
+			if highlight.Parent then
+				highlight:Destroy()
+			end
+		end)
+	end
+
+	ringPulse(model, position, color, 120, 0.8)
+	task.delay(2, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 17. invisible ------------------------------------------------------------
+function VERBS.invisible(ctx, spec)
+	local character = ctx.player.Character
+	if not character then
+		return false
+	end
+	local stored = {}
+	for _, part in ipairs(character:GetDescendants()) do
+		if part:IsA(&quot;BasePart&quot;) and part.Name ~= &quot;HumanoidRootPart&quot; then
+			stored[part] = part.Transparency
+			part.Transparency = 0.92
+		end
+	end
+	ctx.player:SetAttribute(&quot;Invisible&quot;, true)
+	local model = newModel(ctx, &quot;_smoke&quot;)
+	local position = originOf(ctx.player)
+	debris(model, position, Color3.fromRGB(220, 230, 245), 10, 0.6)
+
+	task.delay(spec.duration, function()
+		ctx.player:SetAttribute(&quot;Invisible&quot;, nil)
+		for part, transparency in pairs(stored) do
+			if part.Parent then
+				part.Transparency = transparency
+			end
+		end
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 18. buff -----------------------------------------------------------------
+local BUFF_ATTR = {
+	speed = { &quot;BuffSpeed&quot;, 1.6 },
+	damage = { &quot;BuffDamage&quot;, 1.9 },
+	defense = { &quot;BuffDefense&quot;, 2.2 },
+	heal = { &quot;BuffRegen&quot;, 4 },
+	jump = { &quot;BuffSpeed&quot;, 1.25 },
+	luck = { &quot;BuffLuck&quot;, 2 },
+}
+
+function VERBS.buff(ctx, spec)
+	local param = spec.param or &quot;speed&quot;
+	local player = ctx.player
+	local color = colorOf(spec)
+	local duration = spec.duration
+
+	local attribute = BUFF_ATTR[param]
+	if attribute then
+		local previous = player:GetAttribute(attribute[1]) or 1
+		player:SetAttribute(attribute[1], attribute[2] * spec.power)
+		task.delay(duration, function()
+			player:SetAttribute(attribute[1], previous)
+		end)
+	end
+	if param == &quot;jump&quot; then
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+		if humanoid then
+			humanoid.UseJumpPower = true
+			humanoid.JumpPower = 110
+			task.delay(duration, function()
+				if humanoid and humanoid.Parent then
+					humanoid.JumpPower = 50
+				end
+			end)
+		end
+	end
+
+	player:SetAttribute(&quot;BuffElement&quot;, param)
+	task.delay(duration, function()
+		player:SetAttribute(&quot;BuffElement&quot;, nil)
+	end)
+	auraOn(ctx, color, 40, duration, 7 + spec.power)
+	local model = newModel(ctx, &quot;_buff&quot;)
+	flash(model, originOf(player) + Vector3.new(0, 2, 0), color, Vector3.new(8, 8, 8), 0.5)
+	task.delay(duration, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+
+	-- element-buffs prikken ook vijanden in de buurt
+	local offensive = {
+		fire = 12, ice = 8, lightning = 14, shadow = 10, light = 8, nature = 8,
+		cosmic = 16, tech = 10, sonic = 9, water = 7, air = 6, god = 20,
+	}
+	if offensive[param] then
+		loopFor(duration, 1.4, function()
+			local position = originOf(player)
+			for _, entry in ipairs(targetsNear(position, 26, player)) do
+				damage(entry, offensive[param] * spec.power, ctx, nil, 0)
+				flash(ctx.folder, entry.root.Position, color, Vector3.new(4, 4, 4), 0.25)
+			end
+		end)
+	end
+	return true
+end
+
+-- 19. blink ----------------------------------------------------------------
+function VERBS.blink(ctx, spec)
+	local model = newModel(ctx, &quot;_blink&quot;)
+	local position, root = originOf(ctx.player)
+	if not root then
+		return false
+	end
+	local look = forwardOf(root)
+	local distance = 55 + spec.radius
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { ctx.player.Character, ctx.folder }
+	local hit = Workspace:Raycast(position, look * distance, params)
+	local destination = hit and (hit.Position - look * 4) or (position + look * distance)
+
+	-- sporen
+	for i = 1, 6 do
+		local ghost = Build.part({
+			parent = model,
+			name = &quot;Spoor&quot; .. i,
+			size = Vector3.new(2, 3, 1),
+			position = position:Lerp(destination, i / 7),
+			color = colorOf(spec),
+			material = Enum.Material.Neon,
+			anchored = true,
+			transparency = 0.5,
+		})
+		ghost.CanQuery = false
+		fadeAndDestroy(ghost, 0.5)
+	end
+
+	root.CFrame = CFrame.new(destination + Vector3.new(0, 4, 0), destination + Vector3.new(0, 4, 0) + look)
+	for _, entry in ipairs(targetsNear(destination, 10, ctx.player)) do
+		damage(entry, 10 * spec.power, ctx, entry.root.Position - destination, 25)
+	end
+	task.delay(1.2, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 20. flight ---------------------------------------------------------------
+function VERBS.flight(ctx, spec)
+	local player = ctx.player
+	player:SetAttribute(&quot;Flying&quot;, true)
+	player:SetAttribute(&quot;AirSpeedMultiplier&quot;, Config.Movement.airSpeedMultiplier)
+	player:SetAttribute(&quot;InfiniteJump&quot;, true)
+
+	local model = newModel(ctx, &quot;_vleugels&quot;)
+	local root = rootOf(player)
+	if root then
+		for side = -1, 1, 2 do
+			local wing = Build.part({
+				parent = model,
+				name = &quot;Vleugel&quot;,
+				size = Vector3.new(8, 0.4, 4),
+				cframe = root.CFrame * CFrame.new(side * 4, 1.5, 2) * CFrame.Angles(0, math.rad(side * 25), math.rad(-side * 14)),
+				color = colorOf(spec),
+				material = Enum.Material.Neon,
+				transparency = 0.35,
+				anchored = false,
+				massless = true,
+				canCollide = false,
+			})
+			wing.CanQuery = false
+			local weld = Instance.new(&quot;WeldConstraint&quot;)
+			weld.Part0 = root
+			weld.Part1 = wing
+			weld.Parent = wing
+			Build.particles(wing, {
+				rate = 30,
+				color = ColorSequence.new(colorOf(spec)),
+				sizeStart = 1,
+				glow = 1,
+			})
+		end
+	end
+
+	task.delay(spec.duration, function()
+		if player.Parent and not player:GetAttribute(&quot;FlyPermanent&quot;) then
+			player:SetAttribute(&quot;Flying&quot;, nil)
+		end
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 21. heal -----------------------------------------------------------------
+function VERBS.heal(ctx, spec)
+	local model = newModel(ctx, &quot;_heal&quot;)
+	local position = originOf(ctx.player)
+	local color = Color3.fromRGB(110, 230, 130)
+
+	local function healEntry(entry, amount)
+		if entry.humanoid and entry.humanoid.Health &gt; 0 then
+			entry.humanoid.Health = math.min(entry.humanoid.MaxHealth, entry.humanoid.Health + amount)
+			flash(model, entry.root.Position + Vector3.new(0, 2, 0), color, Vector3.new(5, 5, 5), 0.4)
+		end
+	end
+
+	local selfRoot = rootOf(ctx.player)
+	local selfHumanoid = ctx.player.Character and ctx.player.Character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+	if selfHumanoid and selfRoot then
+		selfHumanoid.Health = math.min(selfHumanoid.MaxHealth, selfHumanoid.Health + 45 * spec.power)
+		flash(model, selfRoot.Position + Vector3.new(0, 2, 0), color, Vector3.new(6, 6, 6), 0.4)
+	end
+	for _, entry in ipairs(targetsNear(position, 26, ctx.player, true)) do
+		healEntry(entry, 30 * spec.power)
+	end
+	ringPulse(model, position, color, 40, 0.7)
+
+	loopFor(spec.duration, 1, function()
+		if not model.Parent then
+			return
+		end
+		for _, entry in ipairs(targetsNear(position, 26, ctx.player, true)) do
+			healEntry(entry, 4 * spec.power)
+		end
+	end)
+
+	task.delay(spec.duration, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 22. loot: munten/schatten om op te pakken --------------------------------
+function VERBS.loot(ctx, spec)
+	local model = newModel(ctx, &quot;_loot&quot;)
+	local position = originOf(ctx.player)
+	local color = Color3.fromRGB(255, 205, 90)
+	local count = math.max(4, spec.count + 2)
+
+	for i = 1, count do
+		task.delay(i * 0.1, function()
+			if not model.Parent then
+				return
+			end
+			local dropAt = position + Vector3.new(math.random(-10, 10), 8, math.random(-10, 10))
+			local coin = Build.part({
+				parent = model,
+				name = &quot;Buit&quot; .. i,
+				size = Vector3.new(1.8, 1.8, 0.4),
+				position = dropAt,
+				color = color,
+				material = Enum.Material.Neon,
+				shape = Enum.PartType.Cylinder,
+				anchored = false,
+				canCollide = false,
+				canTouch = true,
+			})
+			coin.CanQuery = false
+			coin.Orientation = Vector3.new(0, 0, 90)
+			coin.AssemblyAngularVelocity = Vector3.new(0, 12, 0)
+
+			local taken = false
+			coin.Touched:Connect(function(hit)
+				if taken then
+					return
+				end
+				local character = hit:FindFirstAncestorOfClass(&quot;Model&quot;)
+				local player = character and Players:GetPlayerFromCharacter(character)
+				if not player then
+					return
+				end
+				taken = true
+				local humanoid = character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+				if humanoid then
+					humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + 15)
+				end
+				player:SetAttribute(&quot;Currency&quot;, (player:GetAttribute(&quot;Currency&quot;) or 0) + 1)
+				flash(model, coin.Position, color, Vector3.new(4, 4, 4), 0.3)
+				coin:Destroy()
+			end)
+			task.delay(45, function()
+				if coin.Parent then
+					coin:Destroy()
+				end
+			end)
+		end)
+	end
+
+	task.delay(50, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 23. soundwave ------------------------------------------------------------
+function VERBS.soundwave(ctx, spec)
+	local model = newModel(ctx, &quot;_sound&quot;)
+	local position = originOf(ctx.player)
+	local color = Color3.fromRGB(255, 140, 210)
+	local radius = 40
+
+	for i = 1, 3 do
+		task.delay(i * 0.12, function()
+			if model.Parent then
+				ringPulse(model, position, color, radius * (1 + i * 0.3), 0.5)
+			end
+		end)
+	end
+
+	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
+		local direction = entry.root.Position - position
+		damage(entry, 12 * spec.power, ctx, direction, 55)
+		entry.humanoid.PlatformStand = true
+		task.delay(1.1, function()
+			pcall(function()
+				if entry.humanoid and entry.humanoid.Parent then
+					entry.humanoid.PlatformStand = false
+				end
+			end)
+		end)
+	end
+
+	task.delay(2, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 24. lightshow ------------------------------------------------------------
+function VERBS.lightshow(ctx, spec)
+	local model = newModel(ctx, &quot;_show&quot;)
+	local position = originOf(ctx.player)
+
+	for i = 1, 6 do
+		task.delay(i * 0.35, function()
+			if not model.Parent then
+				return
+			end
+			local color = Color3.fromHSV(((i * 0.13) + spec.seed) % 1, 0.75, 1)
+			local start = position + Vector3.new(math.random(-14, 14), 2, math.random(-14, 14))
+			local rocket = Build.part({
+				parent = model,
+				name = &quot;Vuurpijl&quot; .. i,
+				size = Vector3.new(1, 1, 4),
+				position = start,
+				color = color,
+				material = Enum.Material.Neon,
+				anchored = true,
+			})
+			rocket.CanQuery = false
+			Build.particles(rocket, {
+				rate = 80,
+				color = ColorSequence.new(color),
+				sizeStart = 0.8,
+				glow = 1,
+			})
+			for step = 1, 12 do
+				if not rocket.Parent then
+					return
+				end
+				rocket.Position = start + Vector3.new(0, step * 4, 0)
+				task.wait(0.02)
+			end
+			local burst = flash(model, rocket.Position, color, Vector3.new(12, 12, 12), 0.6)
+			if burst then
+				burst.Material = Enum.Material.Neon
+			end
+			debris(model, rocket.Position, color, 12, 2)
+			rocket:Destroy()
+		end)
+	end
+
+	task.delay(9, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 25. sport: stuiterende bal ----------------------------------------------
+function VERBS.sport(ctx, spec)
+	local model = newModel(ctx, &quot;_sport&quot;)
+	local position, root = originOf(ctx.player)
+	local look = forwardOf(root)
+	local color = Color3.fromRGB(250, 250, 250)
+
+	local ball = Build.part({
+		parent = model,
+		name = &quot;Bal&quot;,
+		size = Vector3.new(3.2, 3.2, 3.2),
+		position = position + look * 4 + Vector3.new(0, 2, 0),
+		color = color,
+		material = Enum.Material.SmoothPlastic,
+		shape = Enum.PartType.Ball,
+		anchored = false,
+		canCollide = true,
+		canTouch = true,
+	})
+	ball.CustomPhysicalProperties = PhysicalProperties.new(0.6, 0.25, 0.95, 1, 1)
+	ball.AssemblyLinearVelocity = look * (50 + spec.power * 20) + Vector3.new(0, 12, 0)
+
+	local nextHit = 0
+	ball.Touched:Connect(function(hit)
+		local character = hit:FindFirstAncestorOfClass(&quot;Model&quot;)
+		local player = character and Players:GetPlayerFromCharacter(character)
+		local humanoid = character and character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+		if player and player ~= ctx.player and humanoid and os.clock() &gt; nextHit then
+			nextHit = os.clock() + 0.5
+			if not character:GetAttribute(&quot;InSafeZone&quot;) then
+				humanoid:TakeDamage(9 * spec.power)
+			end
+			local velocity = ball.AssemblyLinearVelocity
+			ball.AssemblyLinearVelocity = Vector3.new(-velocity.X * 0.8, math.abs(velocity.Y) + 20, -velocity.Z * 0.8)
+		end
+	end)
+
+	task.delay(60, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 26. mutate --------------------------------------------------------------
+function VERBS.mutate(ctx, spec)
+	local model = newModel(ctx, &quot;_mutate&quot;)
+	local character = ctx.player.Character
+	local humanoid = character and character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+	local position = originOf(ctx.player)
+	local color = colorOf(spec)
+
+	if humanoid then
+		local old = { humanoid.BodyHeightScale }
+		pcall(function()
+			humanoid.BodyHeightScale = 1.35
+			humanoid.BodyWidthScale = 1.25
+			humanoid.BodyDepthScale = 1.25
+			humanoid.HeadScale = 1.15
+		end)
+		task.delay(spec.duration, function()
+			pcall(function()
+				if humanoid.Parent then
+					humanoid.BodyHeightScale = old[1] or 1
+					humanoid.BodyWidthScale = 1
+					humanoid.BodyDepthScale = 1
+					humanoid.HeadScale = 1
+				end
+			end)
+		end)
+	end
+
+	timedAttribute(ctx.player, &quot;BuffDamage&quot;, 1.8 * spec.power, spec.duration, 1)
+	timedAttribute(ctx.player, &quot;BuffDefense&quot;, 1.6, spec.duration, 1)
+	auraOn(ctx, color, 60, spec.duration, 9)
+	flash(model, position, color, Vector3.new(14, 14, 14), 0.6)
+	ringPulse(model, position, color, 40, 0.8)
+
+	task.delay(spec.duration + 1, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 27. elementburst --------------------------------------------------------
+function VERBS.elementburst(ctx, spec)
+	local model = newModel(ctx, &quot;_element&quot;)
+	local position, root = originOf(ctx.player)
+	local look = forwardOf(root)
+	local color = colorOf(spec)
+	local spot = raycastDown(position + look * 18)
+
+	flash(model, spot, color, Vector3.new(18, 18, 18), 0.6)
+	ringPulse(model, spot, color, 45, 0.7)
+	debris(model, spot, color, 10, 1.3)
+
+	for _, entry in ipairs(targetsNear(spot, 20, ctx.player)) do
+		damage(entry, 30 * spec.power, ctx, entry.root.Position - spot, 45)
+		entry.player:SetAttribute(&quot;Slowed&quot;, true)
+		task.delay(2, function()
+			entry.player:SetAttribute(&quot;Slowed&quot;, nil)
+		end)
+	end
+	return true
+end
+
+-- 28. supernova -----------------------------------------------------------
+function VERBS.supernova(ctx, spec)
+	local model = newModel(ctx, &quot;_nova&quot;)
+	local position = originOf(ctx.player)
+	local color = Color3.fromRGB(255, 255, 255)
+	local radius = 90
+
+	flash(model, position, color, Vector3.new(radius, radius, radius), 1)
+	ringPulse(model, position, color, radius * 2, 1)
+	debris(model, position, Color3.fromRGB(255, 210, 150), 26, 2.2)
+	crater(position, 26)
+	pcall(function()
+		Workspace.Terrain:FillBall(position + Vector3.new(0, 3, 0), 18, Enum.Material.CrackedLava)
+	end)
+
+	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
+		damage(entry, 85 * spec.power, ctx, entry.root.Position - position, 90)
+		entry.player:SetAttribute(&quot;Slowed&quot;, true)
+		entry.humanoid.PlatformStand = true
+		task.delay(4, function()
+			pcall(function()
+				if entry.humanoid and entry.humanoid.Parent then
+					entry.humanoid.PlatformStand = false
+				end
+			end)
+			entry.player:SetAttribute(&quot;Slowed&quot;, nil)
+		end)
+	end
+
+	task.delay(6, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 29. dispel: vijandelijke effecten uit ------------------------------------
+function VERBS.dispel(ctx, spec)
+	local model = newModel(ctx, &quot;_dispel&quot;)
+	local position = originOf(ctx.player)
+	local color = Color3.fromRGB(210, 215, 225)
+
+	for _, entry in ipairs(targetsNear(position, 60, ctx.player)) do
+		local player = entry.player
+		for _, name in ipairs({ &quot;BuffSpeed&quot;, &quot;BuffDamage&quot;, &quot;BuffDefense&quot;, &quot;BuffRegen&quot;, &quot;BuffElement&quot; }) do
+			player:SetAttribute(name, nil)
+		end
+		player:SetAttribute(&quot;Slowed&quot;, nil)
+		player:SetAttribute(&quot;Poisoned&quot;, nil)
+		player:SetAttribute(&quot;Marked&quot;, nil)
+		pcall(function()
+			if entry.humanoid and entry.humanoid.Parent then
+				entry.humanoid.PlatformStand = false
+				entry.humanoid.WalkSpeed = Config.Movement.walkSpeed
+				entry.humanoid.JumpPower = 50
+			end
+			if entry.root and entry.root.Parent then
+				entry.root.Anchored = false
+			end
+		end)
+		-- hun visuele effecten opruimen
+		for _, effect in ipairs(ctx.folder:GetChildren()) do
+			if effect:GetAttribute(&quot;Owner&quot;) == player.Name then
+				effect:Destroy()
+			end
+		end
+		flash(model, entry.root.Position, color, Vector3.new(6, 6, 6), 0.35)
+	end
+
+	ringPulse(model, position, color, 110, 0.9)
+	task.delay(2, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 30. prop: het voorwerp zelf gooien (frutsels, meubels, gereedschap) -----
+function VERBS.prop(ctx, spec)
+	local model = newModel(ctx, &quot;_prop&quot;)
+	local position, root = originOf(ctx.player)
+	local look = forwardOf(root)
+	local color = colorOf(spec)
+	local size = 2 + spec.power * 1.6
+
+	local prop = Build.part({
+		parent = model,
+		name = &quot;Voorwerp&quot;,
+		size = Vector3.new(size, size * (0.8 + spec.seed * 0.8), size),
+		position = position + look * 4 + Vector3.new(0, 2, 0),
+		color = color,
+		material = Enum.Material.Wood,
+		anchored = false,
+		canCollide = true,
+		canTouch = true,
+	})
+	prop.CanQuery = false
+	prop.CustomPhysicalProperties = PhysicalProperties.new(0.8, 0.4, 0.35, 1, 0.6)
+	prop.AssemblyLinearVelocity = look * (55 + spec.power * 15) + Vector3.new(0, 10, 0)
+	prop.AssemblyAngularVelocity = Vector3.new(math.random(-6, 6), math.random(-6, 6), math.random(-6, 6))
+	Build.label(prop, string.format(&quot;«%s»&quot;, ctx.word.slug), color)
+	Build.particles(prop, {
+		rate = 24,
+		color = ColorSequence.new(color),
+		sizeStart = 0.8,
+		glow = 0.5,
+	})
+
+	local nextHit = 0
+	prop.Touched:Connect(function(hit)
+		local character = hit:FindFirstAncestorOfClass(&quot;Model&quot;)
+		local player = character and Players:GetPlayerFromCharacter(character)
+		local humanoid = character and character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+		if player and player ~= ctx.player and humanoid and os.clock() &gt; nextHit then
+			nextHit = os.clock() + 0.6
+			if not character:GetAttribute(&quot;InSafeZone&quot;) then
+				humanoid:TakeDamage(16 * spec.power)
+			end
+			local velocity = prop.AssemblyLinearVelocity
+			prop.AssemblyLinearVelocity = Vector3.new(-velocity.X * 0.5, 26, -velocity.Z * 0.5)
+			flash(model, prop.Position, color, Vector3.new(6, 6, 6), 0.3)
+		end
+	end)
+
+	task.delay(math.max(10, spec.duration), function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+	return true
+end
+
+-- 31. doorgeef-verbs naar de bestaande handlers ---------------------------
+local function delegate(ctx, kind, param)
+	local handler = Effects.handlers[kind]
+	if not handler then
+		return false
+	end
+	local word = {}
+	for key, value in pairs(ctx.word) do
+		word[key] = value
+	end
+	word.kind = param or kind
+	local subCtx = {}
+	for key, value in pairs(ctx) do
+		subCtx[key] = value
+	end
+	subCtx.word = word
+	return handler.spawn(subCtx)
+end
+
+function VERBS.vehicle(ctx, spec)
+	return delegate(ctx, &quot;vehicle&quot;, spec.param or &quot;car&quot;)
+end
+
+function VERBS.aircraft(ctx, spec)
+	return delegate(ctx, &quot;aircraft&quot;, spec.param or &quot;plane&quot;)
+end
+
+function VERBS.build(ctx, spec)
+	return delegate(ctx, &quot;structure&quot;)
+end
+
+function VERBS.device(ctx, spec)
+	return delegate(ctx, &quot;trap&quot;, spec.param or &quot;trap&quot;)
+end
+
+function VERBS.weapon_tool(ctx, spec)
+	return delegate(ctx, &quot;weapon&quot;, &quot;blade&quot;)
+end
+
+-- === dispatcher ===========================================================
+function Verb.spawn(ctx)
+	local spec = ctx.verbSpec
+	if not spec then
+		return false
+	end
+	local executor = VERBS[spec.verb]
+	if not executor then
+		warn(&quot;[Verb] onbekende verb: &quot; .. tostring(spec.verb))
+		return false
+	end
+	local before = {}
+	for _, child in ipairs(ctx.folder:GetChildren()) do
+		before[child] = true
+	end
+
+	local ok, result = pcall(executor, ctx, spec)
+	if not ok then
+		warn(string.format(&quot;[Verb] %s mislukt: %s&quot;, tostring(spec.verb), tostring(result)))
+		return false
+	end
+
+	-- Vangnet: visuele modellen die de verb zelf niet opruimt, verdwijnen na
+	-- de duur van het woord. Zo loopt Workspace.Effects niet vol.
+	if result == true then
+		local keep = (spec.duration or 10) + 5
+		for _, child in ipairs(ctx.folder:GetChildren()) do
+			if not before[child] and child:IsA(&quot;Model&quot;) and child:GetAttribute(&quot;Verb&quot;) == spec.verb then
+				task.delay(keep, function()
+					if child.Parent then
+						child:Destroy()
+					end
+				end)
+			end
+		end
+	end
+	return result
+end
+
+Verb.VERBS = VERBS
+Effects.register(&quot;verb&quot;, Verb)
+return Verb
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX0000001E">
+					<Properties>
 						<string name="Name">weapon</string>
 						<ProtectedString name="Source">--[[
 	weapon.lua  —  Zwaarden, guns, explosieven, magie en energie-wapens
@@ -14248,11 +16787,11 @@ return Weapon
 				</Item>
 			</Item>
 		</Item>
-		<Item class="Folder" referent="RBX0000001E">
+		<Item class="Folder" referent="RBX0000001F">
 			<Properties>
 				<string name="Name">World</string>
 			</Properties>
-			<Item class="ModuleScript" referent="RBX0000001F">
+			<Item class="ModuleScript" referent="RBX00000020">
 				<Properties>
 					<string name="Name">ChunkStreamer</string>
 					<ProtectedString name="Source">--[[
@@ -14517,7 +17056,7 @@ return ChunkStreamer
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000020">
+			<Item class="ModuleScript" referent="RBX00000021">
 				<Properties>
 					<string name="Name">Decor</string>
 					<ProtectedString name="Source">--[[
@@ -14805,7 +17344,7 @@ return Decor
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000021">
+			<Item class="ModuleScript" referent="RBX00000022">
 				<Properties>
 					<string name="Name">Noise</string>
 					<ProtectedString name="Source">--[[
@@ -14899,7 +17438,7 @@ return Noise
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000022">
+			<Item class="ModuleScript" referent="RBX00000023">
 				<Properties>
 					<string name="Name">SafeZone</string>
 					<ProtectedString name="Source">--[[
@@ -15020,7 +17559,7 @@ return SafeZone
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000023">
+			<Item class="ModuleScript" referent="RBX00000024">
 				<Properties>
 					<string name="Name">Seed</string>
 					<ProtectedString name="Source">--[[
@@ -15114,7 +17653,7 @@ return Seed
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000024">
+			<Item class="ModuleScript" referent="RBX00000025">
 				<Properties>
 					<string name="Name">TerrainGenerator</string>
 					<ProtectedString name="Source">--[[
@@ -17177,7 +19716,11 @@ if resultEvent then
 			input.Text = &quot;&quot;
 
 			local word = payload.word or {}
-			setToast(string.format(&quot;«%s»  %s&quot;, word.slug or &quot;?&quot;, word.persona or &quot;&quot;), UI.ink, 2.5)
+			if payload.verbLabel then
+				setToast(string.format(&quot;«%s»  →  %s&quot;, word.slug or &quot;?&quot;, payload.verbLabel), UI.ink, 2.5)
+			else
+				setToast(string.format(&quot;«%s»  %s&quot;, word.slug or &quot;?&quot;, word.persona or &quot;&quot;), UI.ink, 2.5)
+			end
 
 			if payload.fuzzy then
 				fuzzyBadge.Text = string.format(&quot;fuzzy match  %.0f%%  →  %s&quot;, (payload.score or 0) * 100, word.slug or &quot;?&quot;)

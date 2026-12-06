@@ -26,6 +26,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.shared.Config)
+local VerbTable = require(ReplicatedStorage.shared.VerbTable)
 
 local Effects = {}
 
@@ -58,6 +59,8 @@ function Effects.init()
 	require(script.Parent.effects.weapon)
 	require(script.Parent.effects.device)
 	require(script.Parent.effects.generic)
+	-- De verb-engine is het standaardpad: ieder woord krijgt een echte actie.
+	require(script.Parent.effects.verb)
 end
 
 local function announce(word, player, extra)
@@ -90,13 +93,21 @@ function Effects.play(player, word, ctx)
 	ctx.effects = Effects
 	ctx.folder = folder
 
+	-- Wat moet dit woord doen? (VerbTable is puur data, dus testbaar)
+	local verb, verbSpec = VerbTable.classify(word)
+	ctx.verb = verb
+	ctx.verbSpec = verbSpec
+
 	local kind = word.kind or "generic"
 	local handler = handlers[kind] or handlers.generic
 
-	-- Speciale slugs hebben voorrang op de soort-handler
+	-- Speciale slugs (fly, iq, bugy, ...) hebben voorrang;
+	-- daarna gaat ALLES door de verb-engine zodat elk woord echt iets doet.
 	local core = handlers.core
 	if core and core.handles and core.handles[word.slug] then
 		handler = core
+	elseif handlers.verb then
+		handler = handlers.verb
 	end
 
 	if not handler then
@@ -117,9 +128,14 @@ function Effects.play(player, word, ctx)
 	end
 
 	perPlayer[player] = countActive(player) + 1
-	announce(word, player)
+	announce(word, player, { verb = verb, label = VerbTable.label(verb) })
 
-	local duration = word.duration or 0
+	-- Woorden zonder eigen duration leven anders maar 1 seconde (dat was de
+	-- reden dat veel effecten "niets leken te doen"). Gebruik de verb-duur.
+	local duration = word.duration
+	if not duration or duration < 1 then
+		duration = verbSpec and verbSpec.duration or 20
+	end
 	local model = typeof(result) == "Instance" and result or nil
 
 	if model then

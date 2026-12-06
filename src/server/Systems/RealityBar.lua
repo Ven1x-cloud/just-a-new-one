@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.shared.Config)
 local Remotes = require(ReplicatedStorage.shared.Remotes)
 local WordResolver = require(ReplicatedStorage.shared.WordResolver)
+local VerbTable = require(ReplicatedStorage.shared.VerbTable)
 
 local Effects = require(script.Parent.Effects)
 local PlayerState = require(script.Parent.PlayerState)
@@ -143,6 +144,7 @@ function RealityBar.init()
 		end
 
 		local ok, effect = Effects.play(player, result.word, { resolver = resolver })
+		local verb, verbSpec = VerbTable.classify(result.word)
 		local payload = {
 			status = "cast",
 			input = raw,
@@ -150,7 +152,12 @@ function RealityBar.init()
 			score = result.score,
 			fuzzy = (result.score or 1) < 0.995,
 			viaSynonym = result.viaSynonym,
+			verb = verb,
+			verbLabel = VerbTable.label(verb),
 		}
+		if ok then
+			payload.message = string.format("«%s» → %s", result.word.slug, VerbTable.label(verb))
+		end
 		if not ok then
 			payload.status = "error"
 			payload.message = type(effect) == "string" and effect or "Effect mislukt."

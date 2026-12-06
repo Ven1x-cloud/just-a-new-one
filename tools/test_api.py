@@ -112,6 +112,30 @@ for required in ("ClearRegion", "terrainRegion"):
 if 'terrainMode = "smooth"' not in config:
     failures.append("Config.lua: terrainMode staat niet op \"smooth\"")
 
+# Verb-engine: ieder woord doet echt iets (geen dode bol meer).
+verb_table = (SRC / "shared" / "VerbTable.lua").read_text(encoding="utf-8")
+verb_lua = (SRC / "server" / "Systems" / "effects" / "verb.lua").read_text(encoding="utf-8")
+effects = (SRC / "server" / "Systems" / "Effects.lua").read_text(encoding="utf-8")
+for required in ("function VerbTable.classify", "local FAMILY", "local KEYWORDS", "local KIND_DEFAULT"):
+    if required not in verb_table:
+        failures.append(f"VerbTable.lua mist '{required}' (classificatie weg?)")
+for required in (
+    "function Verb.spawn", "Effects.register(\"verb\"",
+    "VERBS.slash", "VERBS.shoot", "VERBS.explode", "VERBS.beam", "VERBS.weather",
+    "VERBS.quake", "VERBS.flood", "VERBS.summon", "VERBS.freeze", "VERBS.gravity",
+    "VERBS.pull", "VERBS.time", "VERBS.mind", "VERBS.invisible", "VERBS.buff",
+    "VERBS.blink", "VERBS.flight", "VERBS.heal", "VERBS.loot", "VERBS.soundwave",
+    "VERBS.supernova", "VERBS.prop", "VERBS.clone", "VERBS.plague", "VERBS.dispel",
+):
+    if required not in verb_lua:
+        failures.append(f"verb.lua mist '{required}'")
+if "VerbTable.classify(word)" not in effects:
+    failures.append("Effects.lua gebruikt de verb-engine niet (woorden doen dan niets)")
+if "require(script.Parent.effects.verb)" not in effects:
+    failures.append("Effects.init laadt verb.lua niet")
+if "word.duration or 0" in effects:
+    failures.append("Effects.lua gebruikt duration 0: effecten verdwijnen dan na 1 seconde")
+
 if failures:
     print("API-fouten gevonden:")
     for failure in failures:

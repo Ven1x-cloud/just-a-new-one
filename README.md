@@ -32,6 +32,7 @@ Stage 2/3: het systeem werkt, de content is compleet, de art is nog placeholder.
 | Thumbnail-ID ingesteld (`Config.Loading.imageId`) | ✅ |
 | Reality Bar in "frost"-stijl: witte bel, zwarte letters, rode stippen + timer | ✅ |
 | Geen woordsuggesties meer tijdens typen (zelf bedenken) | ✅ |
+| Verb-engine: élk woord doet echt iets (96% een eigen actie) | ✅ |
 | Winkelknop rechtsboven (inhoud volgt) | ✅ |
 | 3D-gras dat waait, unieke bomen, stuivend zand | ✅ |
 | Combat-hitreg, shop, 3D-assets | ⏳ stage 3 |
@@ -53,6 +54,45 @@ De dash stel je in met `Config.Movement.dashDistance` (20 studs),
 `dashGlideTime` (3 s) en `dashCooldown` (1.1 s): je glijdt gelijkmatig vooruit
 in plaats van te "snappen". Vliegen gebruikt `flySpeed` (38) en `flyAccel` (8),
 zodat je niet meer automatisch naar voren schiet.
+
+## Wat doet een woord nu echt?
+
+Elk woord krijgt een **werkwoord** (verb). `src/shared/VerbTable.lua` kiest het
+op basis van de familie (`apoc-fire-…`, `weapon-gun2-…`, `buff-ice-…`) of op
+trefwoorden; `src/server/Systems/effects/verb.lua` voert het uit. Geen dode
+bollen meer: het effect duurde vroeger maar 1 seconde omdat woorden zonder
+eigen `duration` met 0 werden opgeruimd.
+
+| Verb | Wat je ziet/voelt |
+|---|---|
+| `slash` | zwaai: alles vóór je krijgt schade + knockback |
+| `shoot` | projectiel dat inslaat en ontploft |
+| `explode` | explosie met krater in het terrein |
+| `beam` | laserstraal die alles op de lijn raakt |
+| `strike` | meteoren/aanval uit de lucht, per inslag een krater |
+| `weather` | regen van vuur, ijs, bliksem, zuur of zand |
+| `quake` | aardbeving: kraters + spelers weggeblazen |
+| `flood` | water stijgt in het gebied (en zakt daarna weer) |
+| `summon` | metgezel (draak, pet, monster, robot, geest) valt je vijanden aan |
+| `clone` | kopieën van jezelf die naar vijanden vliegen en ontploffen |
+| `freeze` | vijanden vast in ijs |
+| `plague` | gifwolk met schade over tijd |
+| `gravity` | vijanden zweven hulpeloos |
+| `pull` | zuigkracht naar één punt (void/blackhole/tornado) |
+| `time` | iedereen behalve jij gaat traag |
+| `mind` | vijanden oplichten + markeren (scan/hack) |
+| `invisible` | je wordt doorschijnend |
+| `buff` | snelheid, kracht, verdediging, genezing, sprong of element-aura |
+| `blink` | flits vooruit (teleport) |
+| `flight` | tijdelijk vliegen met vleugels |
+| `heal` / `loot` | genezen / munten & schatten om op te rapen |
+| `soundwave` / `lightshow` / `sport` | schokgolf / vuurwerk / stuiterende bal |
+| `prop` | het voorwerp zelf gooien (fles, laptop, koelkast…) |
+| `mutate` / `supernova` / `elementburst` | groot & sterk worden, alles tegelijk, of één element dat ontploft |
+| `dispel` | tegen-woorden zetten vijandelijke effecten uit |
+| `build` / `vehicle` / `aircraft` / `device` / `weapon_tool` | bestaande handlers: huis, auto, vliegtuig, val, wapen in je hand |
+
+De Reality Bar laat nu ook zien wát je castte: `«apoc-fire-tim» → Weer`.
 
 ## Testen zonder levels
 

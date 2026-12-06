@@ -2,8 +2,8 @@
   "name": "reality-10001",
   "version": "1.0.0",
   "generated": "tools/gen_manifest.py",
-  "fileCount": 34,
-  "totalLines": 17186,
+  "fileCount": 36,
+  "totalLines": 19719,
   "files": [
     {
       "path": "src/client/Boot.client.lua",
@@ -37,9 +37,9 @@
     },
     {
       "path": "src/client/RealityBar.client.lua",
-      "bytes": 15391,
-      "lines": 492,
-      "sha1": "9b47bf35372b"
+      "bytes": 15533,
+      "lines": 496,
+      "sha1": "7ef5eb31c769"
     },
     {
       "path": "src/client/Wind.client.lua",
@@ -55,9 +55,9 @@
     },
     {
       "path": "src/server/Systems/Effects.lua",
-      "bytes": 5193,
-      "lines": 179,
-      "sha1": "9c13f07e0bcd"
+      "bytes": 5941,
+      "lines": 195,
+      "sha1": "cde6193d6ce4"
     },
     {
       "path": "src/server/Systems/Npc.lua",
@@ -73,9 +73,9 @@
     },
     {
       "path": "src/server/Systems/RealityBar.lua",
-      "bytes": 4602,
-      "lines": 180,
-      "sha1": "d4355d6eb4e0"
+      "bytes": 4887,
+      "lines": 187,
+      "sha1": "808c6ed05d9b"
     },
     {
       "path": "src/server/Systems/effects/aircraft.lua",
@@ -124,6 +124,12 @@
       "bytes": 4675,
       "lines": 136,
       "sha1": "e99e9ef9cd0a"
+    },
+    {
+      "path": "src/server/Systems/effects/verb.lua",
+      "bytes": 55017,
+      "lines": 1897,
+      "sha1": "00128491332b"
     },
     {
       "path": "src/server/Systems/effects/weapon.lua",
@@ -175,9 +181,9 @@
     },
     {
       "path": "src/shared/Config.lua",
-      "bytes": 7627,
-      "lines": 192,
-      "sha1": "d4d32a5edf76"
+      "bytes": 7777,
+      "lines": 194,
+      "sha1": "050da463cd1e"
     },
     {
       "path": "src/shared/Fuzzy.lua",
@@ -196,6 +202,12 @@
       "bytes": 4970,
       "lines": 191,
       "sha1": "5f0b699568ff"
+    },
+    {
+      "path": "src/shared/VerbTable.lua",
+      "bytes": 28121,
+      "lines": 607,
+      "sha1": "ddb5c6097f50"
     },
     {
       "path": "src/shared/WordDatabase.lua",

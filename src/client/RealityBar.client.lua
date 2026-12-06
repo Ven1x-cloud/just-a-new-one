@@ -390,7 +390,11 @@ if resultEvent then
 			input.Text = ""
 
 			local word = payload.word or {}
-			setToast(string.format("«%s»  %s", word.slug or "?", word.persona or ""), UI.ink, 2.5)
+			if payload.verbLabel then
+				setToast(string.format("«%s»  →  %s", word.slug or "?", payload.verbLabel), UI.ink, 2.5)
+			else
+				setToast(string.format("«%s»  %s", word.slug or "?", word.persona or ""), UI.ink, 2.5)
+			end
 
 			if payload.fuzzy then
 				fuzzyBadge.Text = string.format("fuzzy match  %.0f%%  →  %s", (payload.score or 0) * 100, word.slug or "?")

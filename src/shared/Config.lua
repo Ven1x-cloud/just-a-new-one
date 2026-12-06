@@ -116,7 +116,9 @@ Config.Biomes = {
 
 -- === Effects ===============================================================
 Config.Effects = {
-	hardCapPerPlayer = 12, -- max gelijktijdige eigen effecten (serverperformance)
+	-- Verb-effecten leven langer dan de oude 1-seconde-orbs (tot ~2 min voor
+	-- gebouwen), dus de cap staat ruimer: anders zit je na 12 casts op slot.
+	hardCapPerPlayer = 30, -- max gelijktijdige eigen effecten (serverperformance)
 	globalCapPerServer = 140,
 	maxRangeChunks = 5, -- grootste apocalyps (uit de woordenlijst)
 	chunkStuds = 512,

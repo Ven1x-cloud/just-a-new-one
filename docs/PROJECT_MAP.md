@@ -88,7 +88,7 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | `Lighting.Atmosphere` | `Atmosphere` | `src/server/Main.server.lua` | Lucht, haze, diepte |
 | `Lighting.RealityBloom` / `RealityGrade` | `BloomEffect` / `ColorCorrectionEffect` | idem | Gloed + filmische kleur |
 | `Workspace.Effects` | `Folder` | `src/server/Systems/Effects.lua` | Alle actieve effecten |
-| `Workspace.Effects.<slug>_<speler>` | `Model` | `src/server/Systems/effects/*.lua` | Eén actief woord |
+| `Workspace.Effects.<slug>_<speler>` | `Model` | `src/server/Systems/effects/verb.lua` | Eén actief woord (verb-model: vlammen, ijs, klonen, buit, …) |
 
 ### Effecten per soort
 
@@ -142,6 +142,7 @@ De server is de baas; de client leest alleen. Deze attributen zijn de "API":
 | `ChunkX`, `ChunkZ`, `Biome`, `ServerSeed` | Chunk-model | wereldinfo |
 | `Terrain`, `Height` | Tile-part (parts-modus) | terrein-data |
 | `TerrainMode`, `Biome` | Chunk-model | `smooth` of `parts` + biome van de chunk |
+| `Verb`, `WordSlug`, `Owner` | Effect-model | welk werkwoord dit woord deed (voor de "iq"-HUD) |
 | `IsTestNpc` | NPC-model | herkenbare test-NPC (`src/server/Systems/Npc.lua`) |
 
 ---
@@ -198,7 +199,17 @@ Huidige score: **98,7%** van de gesimuleerde typefouten wordt correct herkend,
 - parkour (sprint, prone, slide, roll, vault, wallrun)
 - `"iq"`-overlay met tags, trail en X-Ray
 
-**Stage 3.7 (deze commit):**
+**Verb-engine (deze commit):**
+- `src/shared/VerbTable.lua` — 35 werkwoorden; familie- en trefwoordregels kiezen
+  per woord wat het doet (testbaar buiten Roblox met `tools/test_verbs.py`)
+- `src/server/Systems/effects/verb.lua` — de uitvoerders: schade, knockback,
+  bevriezen, zweven, vliegen, terrein wegblazen, water, buit, metgezellen
+- `Effects.lua` stuurt elk woord door de verb-engine (core-woorden als `fly`,
+  `iq`, `bugy` houden hun eigen handler) en gebruikt de verb-duur in plaats van
+  `duration or 0` — daardoor verdwenen effecten eerst na 1 seconde
+- de Reality Bar toont het werkwoord in de toast
+
+**Stage 3.7:**
 - Reality Bar staat boven-midden; toast + fuzzy-badge hangen aan het paneel
 - safezone-GUI uit de HUD (op verzoek weg)
 - test-NPC's: knop "NPC +", eigen woorden boven het hoofd, lopen naar je toe,
