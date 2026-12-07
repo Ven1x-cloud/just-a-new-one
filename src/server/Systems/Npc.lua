@@ -139,6 +139,13 @@ local function buildRig(name, position, words)
 	local rightArm = part("Right Arm", Vector3.new(1, 2, 1), Color3.fromRGB(236, 213, 190), Vector3.new(1.5, 0, 0))
 	local leftLeg = part("Left Leg", Vector3.new(1, 2, 1), Color3.fromRGB(44, 52, 72), Vector3.new(-0.5, -2, 0))
 	local rightLeg = part("Right Leg", Vector3.new(1, 2, 1), Color3.fromRGB(44, 52, 72), Vector3.new(0.5, -2, 0))
+	-- Benen botsen wél (zoals bij een echte R6-speler), anders kan de Humanoid
+	-- op oneffen terrain door de grond zakken. Onderling botsen ze niet, want
+	-- ze zitten met een Motor6D aan de torso vast.
+	for _, leg in ipairs({ leftLeg, rightLeg }) do
+		leg.CanCollide = true
+		leg.CanTouch = false
+	end
 
 	makeJoint("RootJoint", root, torso, CFrame.new(), CFrame.new())
 	makeJoint("Neck", torso, head, CFrame.new(0, 1, 0), CFrame.new(0, -0.5, 0))
@@ -404,6 +411,12 @@ local function updateEntry(entry, now)
 	end
 
 	local target, targetRoot, distance = nearestPlayer(root.Position, T.npcAggroRange or 400)
+
+	-- Spelers in de veilige zone zijn niet te verslaan; jaag er dus ook niet
+	-- achteraan (anders staan alle NPC's bij de spawn te duwen).
+	if target and target.Character and target.Character:GetAttribute("InSafeZone") then
+		target, targetRoot, distance = nil, nil, nil
+	end
 	entry.targetName = target and target.Name or nil
 
 	if not target then

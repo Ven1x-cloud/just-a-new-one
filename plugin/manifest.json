@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "generated": "tools/gen_manifest.py",
   "fileCount": 38,
-  "totalLines": 20916,
+  "totalLines": 20929,
   "files": [
     {
       "path": "src/client/Boot.client.lua",
@@ -73,9 +73,9 @@
     },
     {
       "path": "src/server/Systems/Npc.lua",
-      "bytes": 15749,
-      "lines": 512,
-      "sha1": "6f87d99fd686"
+      "bytes": 16328,
+      "lines": 525,
+      "sha1": "62b44d76d71b"
     },
     {
       "path": "src/server/Systems/PlayerState.lua",
