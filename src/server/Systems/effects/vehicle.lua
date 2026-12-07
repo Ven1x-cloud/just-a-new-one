@@ -16,8 +16,17 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Build = require(ReplicatedStorage.shared.Build)
 local Effects = require(script.Parent.Parent.Effects)
+local Drive = require(script.Parent.Parent.Drive)
 
 local Vehicle = {}
+
+local function weldTo(basePart, part)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = basePart
+	weld.Part1 = part
+	weld.Parent = basePart
+	return weld
+end
 
 local SPECS = {
 	car = { size = Vector3.new(7, 2.6, 15), speed = 90, wheels = 4, color = Color3.fromRGB(220, 60, 60) },
@@ -81,14 +90,86 @@ function Vehicle.spawn(ctx)
 			material = Enum.Material.Rubber,
 			shape = Enum.PartType.Cylinder,
 			anchored = false,
-			massless = true,
+			massless = false,
+			canCollide = true,
+			canTouch = true,
 		})
-		wheel.Orientation = Vector3.new(0, 0, 90)
 		local wheelWeld = Instance.new("WeldConstraint")
 		wheelWeld.Part0 = chassis
 		wheelWeld.Part1 = wheel
 		wheelWeld.Parent = chassis
 	end
+
+	-- cabine, ruit, lampen en spoiler (zodat het geen "blok + wielen" is)
+	local cabin = Build.part({
+		parent = model,
+		name = "Cabine",
+		size = Vector3.new(spec.size.X * 0.82, spec.size.Y * 0.9, spec.size.Z * 0.42),
+		cframe = base * CFrame.new(0, spec.size.Y * 0.75, -spec.size.Z * 0.08),
+		color = Color3.fromRGB(45, 50, 62),
+		material = Enum.Material.SmoothPlastic,
+		anchored = false,
+		canCollide = false,
+	})
+	weldTo(chassis, cabin)
+
+	local glass = Build.part({
+		parent = model,
+		name = "Ruit",
+		size = Vector3.new(spec.size.X * 0.72, spec.size.Y * 0.55, 0.4),
+		cframe = base * CFrame.new(0, spec.size.Y * 0.95, -spec.size.Z * 0.28) * CFrame.Angles(math.rad(-18), 0, 0),
+		color = Color3.fromRGB(150, 210, 255),
+		material = Enum.Material.Glass,
+		transparency = 0.35,
+		anchored = false,
+		canCollide = false,
+	})
+	weldTo(chassis, glass)
+
+	for side = -1, 1, 2 do
+		local headlight = Build.part({
+			parent = model,
+			name = "Koplamp" .. side,
+			size = Vector3.new(1.1, 0.6, 0.4),
+			cframe = base * CFrame.new(side * spec.size.X * 0.32, 0, -spec.size.Z / 2 - 0.1),
+			color = Color3.fromRGB(255, 245, 200),
+			material = Enum.Material.Neon,
+			anchored = false,
+			canCollide = false,
+		})
+		local spot = Instance.new("SpotLight")
+		spot.Angle = 65
+		spot.Range = 70
+		spot.Brightness = 2
+		spot.Face = Enum.NormalId.Front
+		spot.Color = Color3.fromRGB(255, 240, 200)
+		spot.Parent = headlight
+		weldTo(chassis, headlight)
+
+		local taillight = Build.part({
+			parent = model,
+			name = "Achterlamp" .. side,
+			size = Vector3.new(0.9, 0.5, 0.3),
+			cframe = base * CFrame.new(side * spec.size.X * 0.32, 0, spec.size.Z / 2 + 0.1),
+			color = Color3.fromRGB(255, 70, 70),
+			material = Enum.Material.Neon,
+			anchored = false,
+			canCollide = false,
+		})
+		weldTo(chassis, taillight)
+	end
+
+	local spoiler = Build.part({
+		parent = model,
+		name = "Spoiler",
+		size = Vector3.new(spec.size.X * 0.9, 0.3, 1.2),
+		cframe = base * CFrame.new(0, spec.size.Y * 0.9, spec.size.Z * 0.42),
+		color = spec.color,
+		material = Enum.Material.Metal,
+		anchored = false,
+		canCollide = false,
+	})
+	weldTo(chassis, spoiler)
 
 	-- boten en raketten: geen wielen, wel een straal/boeggolf
 	if spec.wheels == 0 then
@@ -120,6 +201,15 @@ function Vehicle.spawn(ctx)
 	end
 
 	Build.label(chassis, ctx.word.persona ~= "" and ctx.word.persona or ("«" .. ctx.word.slug .. "»"), Color3.fromRGB(240, 245, 255))
+
+	model:SetAttribute("DespawnAfter", 900)
+
+	-- rijden: throttle/steer van de VehicleSeat -> echte physics
+	Drive.attach(model, chassis, seat, {
+		maxSpeed = spec.speed,
+		turnRate = spec.wheels == 0 and 2.0 or 2.6,
+		grip = spec.wheels == 0 and 6 or 14,
+	})
 	return model
 end
 

@@ -15,11 +15,11 @@
 		<Properties>
 			<string name="Name">ReplicatedStorage</string>
 		</Properties>
-		<Item class="Folder" referent="RBX00000026">
+		<Item class="Folder" referent="RBX00000028">
 			<Properties>
 				<string name="Name">shared</string>
 			</Properties>
-			<Item class="ModuleScript" referent="RBX00000027">
+			<Item class="ModuleScript" referent="RBX00000029">
 				<Properties>
 					<string name="Name">Build</string>
 					<ProtectedString name="Source">--[[
@@ -130,7 +130,7 @@ return Build
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000028">
+			<Item class="ModuleScript" referent="RBX0000002A">
 				<Properties>
 					<string name="Name">Config</string>
 					<ProtectedString name="Source">--[[
@@ -187,13 +187,39 @@ Config.World = {
 Config.Testing = {
 	unlockAllWords = true, -- ieder woord werkt, ongeacht Word Level
 	spawnNpcButton = true, -- knop &quot;NPC&quot; in de HUD
-	maxNpcs = 3,
+	maxNpcs = 6,
 	npcHealth = 120,
 	npcDamage = 8,
-	npcAttackRange = 9,
+	npcAttackRange = 10,
 	npcAttackCooldown = 1.2,
-	npcLifetime = 240, -- seconden; daarna ruimt de server hem op
+	npcLifetime = 300, -- seconden; daarna ruimt de server hem op
 	npcWords = 3, -- aantal random woorden dat een NPC kent
+	npcAggroRange = 400, -- vanaf hier ziet een NPC je en komt hij op je af
+	npcWalkSpeed = 19,
+	npcChaseSpeed = 26,
+	npcJump = true,
+
+	-- Automatisch NPC&#x27;s blijven spawnen rond spelers (testen zonder knop)
+	autoSpawnNpcs = true,
+	autoSpawnInterval = 15, -- seconden tussen twee spawns
+	autoSpawnMax = 5, -- nooit meer dan dit aantal automatische NPC&#x27;s
+	autoSpawnMinDistance = 70, -- niet meteen bovenop de speler
+	autoSpawnMaxDistance = 220,
+}
+
+-- === Voertuigen =============================================================
+-- De server bestuurt voertuigen met echte physics (zie Systems/Drive.lua).
+Config.Vehicle = {
+	maxSpeed = 90, -- studs/s bij vol gas
+	reverseSpeed = 35,
+	accel = 7, -- hoe snel je op snelheid bent (hoger = sneller)
+	brake = 10, -- afremmen zonder gas
+	turnRate = 2.6, -- draaisnelheid (rad/s bij volle stuuruitslag)
+	grip = 14, -- zijwaartse grip (hoger = minder glijden)
+	stopAfterSeconds = 6, -- auto stopt vanzelf als er niemand in zit
+	buggyMaxSpeed = 70,
+	buggyAccel = 12,
+	buggyTurnRate = 3.4,
 }
 
 -- === Laadscherm =============================================================
@@ -278,12 +304,15 @@ Config.Movement = {
 	airSpeedMultiplier = 3, -- &quot;fly&quot;
 	jumpBonus = 2, -- &quot;fly&quot;
 	dashJumpMultiplier = 6, -- &quot;fly&quot; jump-dash
-	dashCooldown = 1.1, -- seconden tussen twee dashes (Q of dubbel-W)
+	dashCooldown = 1.15, -- seconden tussen twee dashes (Q of dubbel-W)
 	dashSpeed = 1.45, -- (oud) snelheidsfactor, nu vervangen door afstand/tijd
 	dashAirBoost = 1.8, -- extra boost in de lucht / met &quot;fly&quot;
 	dashDuration = 0.4, -- (oud) korte burst
-	dashDistance = 20, -- studs die een dash je vooruit brengt
-	dashGlideTime = 3, -- seconden waarin die 20 studs verdeeld worden (glooiend)
+	-- Status-effecten (bevriezen, zweven, vertragen) en hun bewaking
+	maxWalkSpeed = 90, -- harde bovengrens, ook met buffs
+	statusWatchdog = 0.5, -- seconden tussen twee controles op &quot;vast&quot; zitten
+	dashDistance = 40, -- studs die een dash je vooruit brengt
+	dashGlideTime = 2.2, -- seconden waarin die 40 studs verdeeld worden (glooiend)
 	flySpeed = 38, -- topsnelheid met &quot;fly&quot; (was: oneindig versnellen)
 	flyAccel = 8, -- hoe snel je die snelheid haalt
 	wallRunGripBonus = 1.35, -- &quot;grip&quot; / &quot;robotarms&quot;
@@ -329,7 +358,7 @@ return Config
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000029">
+			<Item class="ModuleScript" referent="RBX0000002B">
 				<Properties>
 					<string name="Name">Fuzzy</string>
 					<ProtectedString name="Source">--[[
@@ -823,7 +852,7 @@ return Fuzzy
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000002A">
+			<Item class="ModuleScript" referent="RBX0000002C">
 				<Properties>
 					<string name="Name">Remotes</string>
 					<ProtectedString name="Source">--[[
@@ -945,7 +974,7 @@ return Remotes
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000002B">
+			<Item class="ModuleScript" referent="RBX0000002D">
 				<Properties>
 					<string name="Name">Synonyms</string>
 					<ProtectedString name="Source">--[[
@@ -1141,7 +1170,7 @@ return Synonyms
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000002C">
+			<Item class="ModuleScript" referent="RBX0000002E">
 				<Properties>
 					<string name="Name">VerbTable</string>
 					<ProtectedString name="Source">--[[
@@ -1261,7 +1290,7 @@ local FAMILY = {
 	[&quot;apoc alien&quot;] = &quot;strike&quot;,
 	[&quot;apoc magic&quot;] = &quot;beam:magic&quot;,
 	[&quot;apoc war&quot;] = &quot;strike&quot;,
-	[&quot;apoc void&quot;] = &quot;pull&quot;,
+	[&quot;apoc void&quot;] = &quot;pull:blackhole&quot;,
 	[&quot;apoc time&quot;] = &quot;time&quot;,
 	[&quot;apoc clone&quot;] = &quot;clone&quot;,
 	[&quot;apoc mutate&quot;] = &quot;mutate&quot;,
@@ -1377,8 +1406,10 @@ local FAMILY_ONE = {
 -- === 2. losse woorden: keyword -&gt; verb ======================================
 -- Volgorde is belangrijk: specifieke woorden eerst.
 local KEYWORDS = {
-	{ &quot;blackhole&quot;, &quot;pull&quot; }, { &quot;black hole&quot;, &quot;pull&quot; }, { &quot;void&quot;, &quot;pull&quot; }, { &quot;singularity&quot;, &quot;pull&quot; },
-	{ &quot;tornado&quot;, &quot;pull&quot; }, { &quot;hurricane&quot;, &quot;pull&quot; }, { &quot;cyclone&quot;, &quot;pull&quot; }, { &quot;whirlpool&quot;, &quot;pull&quot; },
+	{ &quot;blackhole&quot;, &quot;pull:blackhole&quot; }, { &quot;black hole&quot;, &quot;pull:blackhole&quot; }, { &quot;singularity&quot;, &quot;pull:blackhole&quot; },
+	{ &quot;void&quot;, &quot;pull:void&quot; }, { &quot;zeropoint&quot;, &quot;pull:void&quot; },
+	{ &quot;tornado&quot;, &quot;pull:tornado&quot; }, { &quot;hurricane&quot;, &quot;pull:tornado&quot; }, { &quot;cyclone&quot;, &quot;pull:tornado&quot; },
+	{ &quot;whirlpool&quot;, &quot;pull:tornado&quot; }, { &quot;vortex&quot;, &quot;pull:tornado&quot; },
 	{ &quot;gravity&quot;, &quot;gravity&quot; }, { &quot;levitat&quot;, &quot;gravity&quot; }, { &quot;antigrav&quot;, &quot;gravity&quot; }, { &quot;zerog&quot;, &quot;gravity&quot; },
 	{ &quot;supernova&quot;, &quot;supernova&quot; }, { &quot;realityshatter&quot;, &quot;supernova&quot; }, { &quot;apocalypse&quot;, &quot;supernova&quot; },
 	{ &quot;earthquake&quot;, &quot;quake&quot; }, { &quot;quake&quot;, &quot;quake&quot; }, { &quot;seismic&quot;, &quot;quake&quot; }, { &quot;tremor&quot;, &quot;quake&quot; },
@@ -1467,7 +1498,7 @@ local KEYWORDS = {
 	{ &quot;pijl&quot;, &quot;shoot&quot; }, { &quot;bom&quot;, &quot;explode&quot; }, { &quot;granaat&quot;, &quot;explode&quot; },
 	{ &quot;vuur&quot;, &quot;weather:fire&quot; }, { &quot;vlam&quot;, &quot;weather:fire&quot; }, { &quot;ijs&quot;, &quot;freeze&quot; }, { &quot;vorst&quot;, &quot;freeze&quot; },
 	{ &quot;sneeuw&quot;, &quot;freeze&quot; }, { &quot;bliksem&quot;, &quot;weather:lightning&quot; }, { &quot;donder&quot;, &quot;weather:lightning&quot; },
-	{ &quot;windstoot&quot;, &quot;soundwave&quot; }, { &quot;zandstorm&quot;, &quot;weather:sand&quot; },
+	{ &quot;windstoot&quot;, &quot;soundwave&quot; }, { &quot;wervelwind&quot;, &quot;pull:tornado&quot; }, { &quot;zandstorm&quot;, &quot;weather:sand&quot; },
 	{ &quot;vleugel&quot;, &quot;flight&quot; }, { &quot;vlieg&quot;, &quot;flight&quot; }, { &quot;vliegtuig&quot;, &quot;aircraft&quot; },
 	{ &quot;helikopter&quot;, &quot;aircraft&quot; }, { &quot;raket&quot;, &quot;vehicle&quot; }, { &quot;auto&quot;, &quot;vehicle&quot; }, { &quot;boot&quot;, &quot;vehicle&quot; },
 	{ &quot;schip&quot;, &quot;vehicle&quot; }, { &quot;trein&quot;, &quot;vehicle&quot; }, { &quot;tank&quot;, &quot;vehicle&quot; }, { &quot;fiets&quot;, &quot;vehicle&quot; },
@@ -1753,7 +1784,7 @@ return VerbTable
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000002D">
+			<Item class="ModuleScript" referent="RBX0000002F">
 				<Properties>
 					<string name="Name">WordDatabase</string>
 					<ProtectedString name="Source">--!nolint
@@ -11979,7 +12010,7 @@ return WordDatabase
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX0000002E">
+			<Item class="ModuleScript" referent="RBX00000030">
 				<Properties>
 					<string name="Name">WordResolver</string>
 					<ProtectedString name="Source">--[[
@@ -12241,6 +12272,7 @@ local PlayerState = require(script.Parent.Systems.PlayerState)
 local Effects = require(script.Parent.Systems.Effects)
 local RealityBar = require(script.Parent.Systems.RealityBar)
 local Npc = require(script.Parent.Systems.Npc)
+local Movement = require(script.Parent.Systems.Movement)
 
 -- Voortgang naar het laadscherm. De client toont exact deze stappen.
 local BOOT_TOTAL = 7
@@ -12429,6 +12461,7 @@ PlayerState.startClock()
 -- === 6. effects + reality bar =============================================
 stage(6, &quot;6/7 effect-handlers&quot;, function()
 	Effects.init()
+	Movement.init()
 	Npc.init()
 end)
 stage(7, &quot;7/7 Reality Bar + woorden-database&quot;, function()
@@ -12480,6 +12513,255 @@ print(&quot;[Server] Klaar. Reality Bar actief met 3 charges, 30s cooldown.&quot
 				<string name="Name">Systems</string>
 			</Properties>
 			<Item class="ModuleScript" referent="RBX00000010">
+				<Properties>
+					<string name="Name">Drive</string>
+					<ProtectedString name="Source">--[[
+	Drive.lua  —  Voertuigen die écht rijden
+
+	Het probleem met de oude voertuigen: een VehicleSeat met `Torque` en
+	`MaxSpeed` doet in moderne Roblox niets. Er zat geen aandrijving en geen
+	stuursysteem achter, dus de auto (en de buggy) stond stil.
+
+	Belangrijk detail (waarom dit met constraints werkt en met &quot;zet de snelheid&quot;
+	niet): zodra iemand in een VehicleSeat zit, krijgt die speler de
+	network-ownership van het voertuig. De client simuleert de physics, dus een
+	snelheid die de server zet wordt genegeerd. Constraints worden wél door de
+	eigenaar gesimuleerd en repliceren, dus daar werken we mee:
+
+	  • VectorForce    → duwt de auto naar de gewenste snelheid (met grip)
+	  • AlignOrientation → houdt hem waterpas + draait hem met het stuur
+
+	De server leest elke frame `ThrottleFloat` en `SteerFloat` van de zetel
+	(die repliceren van de bestuurder naar de server) en past de constraint-
+	instellingen aan. Zo rijdt hij bij iedereen hetzelfde.
+
+	Extra&#x27;s: omgekiept duwt hij zichzelf terug (AlignOrientation doet dat al),
+	uitstappen = afremmen en na een tijdje vanzelf stil, en te diep vallen =
+	opruimen.
+]]
+
+local RunService = game:GetService(&quot;RunService&quot;)
+
+local Config = require(game:GetService(&quot;ReplicatedStorage&quot;).shared.Config)
+
+local Drive = {}
+
+local records = {}
+local started = false
+
+local function lerp(a, b, t)
+	return a + (b - a) * t
+end
+
+local function isFinite(vector)
+	return vector.X == vector.X and vector.Y == vector.Y and vector.Z == vector.Z
+end
+
+local function createConstraints(chassis)
+	local attachment = Instance.new(&quot;Attachment&quot;)
+	attachment.Name = &quot;DriveAttachment&quot;
+	attachment.Parent = chassis
+
+	local force = Instance.new(&quot;VectorForce&quot;)
+	force.Name = &quot;DriveForce&quot;
+	force.Attachment0 = attachment
+	force.RelativeTo = Enum.ActuatorRelativeTo.World
+	force.ApplyAtCenterOfMass = true
+	force.Force = Vector3.zero
+	force.Parent = chassis
+
+	local align = Instance.new(&quot;AlignOrientation&quot;)
+	align.Name = &quot;DriveAlign&quot;
+	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	align.Attachment0 = attachment
+	align.MaxTorque = 80000
+	align.MaxAngularVelocity = 30
+	align.Responsiveness = 22
+	align.RigidityEnabled = false
+	align.CFrame = chassis.CFrame - chassis.CFrame.Position
+	align.Parent = chassis
+
+	return force, align
+end
+
+--- Koppelt besturing aan een model met een `chassis` en een `seat`.
+function Drive.attach(model, chassis, seat, options)
+	Drive.init() -- de Heartbeat-lus starten (idempotent)
+	local force, align = createConstraints(chassis)
+	local _, yaw = chassis.CFrame:ToEulerAnglesYXZ()
+
+	local record = {
+		model = model,
+		chassis = chassis,
+		seat = seat,
+		options = options or {},
+		force = force,
+		align = align,
+		yaw = yaw,
+		idleSince = nil,
+	}
+	records[#records + 1] = record
+
+	if seat then
+		seat.Disabled = false
+		seat.MaxSpeed = (options and options.maxSpeed) or Config.Vehicle.maxSpeed
+	end
+
+	-- Server blijft de eigenaar proberen; de constraints doen het werk hoe dan ook.
+	pcall(function()
+		chassis:SetNetworkOwner(nil)
+	end)
+
+	return record
+end
+
+local function update(record, dt)
+	local chassis = record.chassis
+	local seat = record.seat
+	if not chassis or not chassis.Parent then
+		return false
+	end
+	if not seat or not seat.Parent then
+		record.force.Force = Vector3.zero
+		return false
+	end
+
+	local tuning = Config.Vehicle
+	local options = record.options
+	local maxSpeed = options.maxSpeed or tuning.maxSpeed
+	local reverseSpeed = options.reverseSpeed or tuning.reverseSpeed
+
+	local throttle, steer = 0, 0
+	if seat.Occupant then
+		throttle = seat.ThrottleFloat or 0
+		steer = seat.SteerFloat or 0
+		record.idleSince = nil
+	else
+		record.idleSince = record.idleSince or os.clock()
+	end
+
+	local velocity = chassis.AssemblyLinearVelocity
+	if not isFinite(velocity) then
+		velocity = Vector3.zero
+	end
+	local horizontal = Vector3.new(velocity.X, 0, velocity.Z)
+
+	local targetSpeed = 0
+	if throttle &gt; 0.05 then
+		targetSpeed = throttle * maxSpeed
+	elseif throttle &lt; -0.05 then
+		targetSpeed = throttle * reverseSpeed
+	end
+
+	-- 1. sturen: het doel-yaw draait met het stuur mee
+	local speedRatio = math.clamp(horizontal.Magnitude / math.max(maxSpeed, 1), 0, 1)
+	local turnRate = options.turnRate or tuning.turnRate
+	local turn = -steer * turnRate * (0.35 + 0.65 * speedRatio)
+	record.yaw = record.yaw + turn * dt
+
+	local forward = CFrame.fromEulerAnglesYXZ(0, record.yaw, 0).LookVector
+	forward = Vector3.new(forward.X, 0, forward.Z)
+	if forward.Magnitude &lt; 0.01 then
+		forward = Vector3.new(0, 0, -1)
+	else
+		forward = forward.Unit
+	end
+	local right = Vector3.new(-forward.Z, 0, forward.X)
+
+	record.align.CFrame = CFrame.fromEulerAnglesYXZ(0, record.yaw, 0)
+
+	-- 2. rijden: kracht naar de gewenste snelheid, met grip tegen glijden
+	local forwardSpeed = horizontal:Dot(forward)
+	local lateralSpeed = horizontal:Dot(right)
+
+	local accel
+	if math.abs(targetSpeed) &gt; 0.5 then
+		accel = options.accel or tuning.accel
+	else
+		accel = options.brake or tuning.brake
+	end
+	local newForward = lerp(forwardSpeed, targetSpeed, math.clamp(dt * accel, 0, 1))
+	local grip = options.grip or tuning.grip
+	local newLateral = lerp(lateralSpeed, 0, math.clamp(dt * grip, 0, 1))
+
+	local desired = forward * newForward + right * newLateral
+	local mass = math.max(chassis.AssemblyMass, 1)
+	local forceVector = (desired - horizontal) * mass * (options.forceGain or 4)
+
+	-- klimhulp: tegen een helling blijft hij anders steken
+	if math.abs(targetSpeed) &gt; 0.5 and horizontal.Magnitude &lt; math.abs(targetSpeed) * 0.6 then
+		forceVector = forceVector + Vector3.new(0, mass * 18, 0)
+	end
+
+	-- nooit belachelijk veel kracht
+	local limit = mass * 900
+	if forceVector.Magnitude &gt; limit then
+		forceVector = forceVector.Unit * limit
+	end
+	record.force.Force = forceVector
+
+	-- 3. niemand erin? afremmen en na een tijdje stilstaan
+	local stopAfter = options.stopAfterSeconds or tuning.stopAfterSeconds
+	if record.idleSince and os.clock() - record.idleSince &gt; stopAfter then
+		record.force.Force = Vector3.zero
+		return false
+	end
+
+	-- 4. eindeloos vallen = wegwezen
+	if chassis.Position.Y &lt; -400 then
+		if record.model and record.model.Parent then
+			record.model:Destroy()
+		end
+		return false
+	end
+
+	return true
+end
+
+local function step(dt)
+	for index = #records, 1, -1 do
+		local record = records[index]
+		local alive = false
+		if record.model and record.model.Parent then
+			local ok, result = pcall(update, record, dt)
+			if ok then
+				alive = result
+			else
+				warn(&quot;[Drive] fout: &quot; .. tostring(result))
+			end
+		end
+		if not alive then
+			if record.force then
+				record.force.Force = Vector3.zero
+			end
+			table.remove(records, index)
+		end
+	end
+end
+
+function Drive.init()
+	if started then
+		return
+	end
+	started = true
+	RunService.Heartbeat:Connect(function(dt)
+		if #records == 0 then
+			return
+		end
+		step(math.min(dt, 0.1))
+	end)
+	print(&quot;[Drive] voertuigbesturing actief (VectorForce + AlignOrientation)&quot;)
+end
+
+function Drive.count()
+	return #records
+end
+
+return Drive
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX00000011">
 				<Properties>
 					<string name="Name">Effects</string>
 					<ProtectedString name="Source">--[[
@@ -12621,6 +12903,13 @@ function Effects.play(player, word, ctx)
 		duration = verbSpec and verbSpec.duration or 20
 	end
 	local model = typeof(result) == &quot;Instance&quot; and result or nil
+	-- Een handler mag zelf een langere levensduur opgeven (bv. de buggy).
+	if model then
+		local custom = model:GetAttribute(&quot;DespawnAfter&quot;)
+		if custom and custom &gt; duration then
+			duration = custom
+		end
+	end
 
 	if model then
 		model:SetAttribute(&quot;EndsAt&quot;, workspace:GetServerTimeNow() + duration)
@@ -12679,20 +12968,279 @@ return Effects
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000011">
+			<Item class="ModuleScript" referent="RBX00000012">
+				<Properties>
+					<string name="Name">Movement</string>
+					<ProtectedString name="Source">--[[
+	Movement.lua  —  Status-effecten én de bewaking daarvan
+
+	Waarom dit bestaat: effecten als &quot;bevriezen&quot;, &quot;zwaartekracht&quot; en
+	&quot;tijdvertraging&quot; zetten de speler tijdelijk vast (Anchored / PlatformStand
+	/ WalkSpeed). Als er ook maar iets misgaat (speler sterft, effect wordt
+	opgeruimd, twee effecten tegelijk) bleef zo&#x27;n speler &quot;bevroren&quot; hangen.
+
+	Nu is er één plek die dat regelt:
+	  • Movement.freeze(player, seconden)      → staat stil, root Anchored
+	  • Movement.levitate(player, seconden)    → zweeft (PlatformStand)
+	  • Movement.slow(player, factor, seconden)→ trager (attribuut SlowScale)
+	  • Movement.release(player)               → alles meteen uit
+
+	Een watchdog (elke Config.Movement.statusWatchdog seconden) zet alles
+	terug wat niet bij een actief status-effect hoort: geen enkele speler
+	blijft ooit &quot;random&quot; vastzitten.
+]]
+
+local Players = game:GetService(&quot;Players&quot;)
+local RunService = game:GetService(&quot;RunService&quot;)
+local Workspace = game:GetService(&quot;Workspace&quot;)
+
+local Config = require(game:GetService(&quot;ReplicatedStorage&quot;).shared.Config)
+
+local Movement = {}
+
+local BASE_WALK = Config.Movement.walkSpeed
+local MAX_WALK = Config.Movement.maxWalkSpeed or 90
+
+local state = {} -- [Player] = { freeze = deadline, levitate = deadline, slow = { factor, until } }
+
+local function entry(player)
+	local data = state[player]
+	if not data then
+		data = {}
+		state[player] = data
+	end
+	return data
+end
+
+local function parts(player)
+	local character = player.Character
+	if not character then
+		return nil, nil
+	end
+	return character:FindFirstChildOfClass(&quot;Humanoid&quot;), character:FindFirstChild(&quot;HumanoidRootPart&quot;)
+end
+
+local function now()
+	return Workspace:GetServerTimeNow()
+end
+
+--- Alles terug naar normaal (ook na een dood of een kapot effect).
+function Movement.resetCharacter(player)
+	local humanoid, root = parts(player)
+	if humanoid then
+		pcall(function()
+			humanoid.PlatformStand = false
+			humanoid.AutoRotate = true
+			humanoid.WalkSpeed = BASE_WALK
+			humanoid.JumpPower = 50
+		end)
+	end
+	if root then
+		pcall(function()
+			root.Anchored = false
+		end)
+	end
+end
+
+--- Zet alle status-effecten van deze speler uit.
+function Movement.release(player)
+	state[player] = nil
+	player:SetAttribute(&quot;Frozen&quot;, nil)
+	player:SetAttribute(&quot;Levitated&quot;, nil)
+	player:SetAttribute(&quot;Slowed&quot;, nil)
+	player:SetAttribute(&quot;SlowScale&quot;, nil)
+	Movement.resetCharacter(player)
+end
+
+function Movement.freeze(player, seconds)
+	if player:GetAttribute(&quot;InSafeZone&quot;) then
+		return false
+	end
+	local data = entry(player)
+	data.freeze = math.max(data.freeze or 0, now() + seconds)
+	local humanoid, root = parts(player)
+	if humanoid then
+		humanoid.WalkSpeed = 0
+	end
+	if root then
+		root.Anchored = true
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	player:SetAttribute(&quot;Frozen&quot;, true)
+	task.delay(seconds + 0.05, function()
+		Movement.refresh(player)
+	end)
+	return true
+end
+
+function Movement.levitate(player, seconds)
+	if player:GetAttribute(&quot;InSafeZone&quot;) then
+		return false
+	end
+	local data = entry(player)
+	data.levitate = math.max(data.levitate or 0, now() + seconds)
+	local humanoid = parts(player)
+	if humanoid then
+		humanoid.PlatformStand = true
+	end
+	player:SetAttribute(&quot;Levitated&quot;, true)
+	task.delay(seconds + 0.05, function()
+		Movement.refresh(player)
+	end)
+	return true
+end
+
+function Movement.slow(player, factor, seconds)
+	if player:GetAttribute(&quot;InSafeZone&quot;) then
+		return false
+	end
+	local data = entry(player)
+	data.slow = { factor = math.clamp(factor, 0.1, 1), ends = now() + seconds }
+	player:SetAttribute(&quot;SlowScale&quot;, data.slow.factor)
+	player:SetAttribute(&quot;Slowed&quot;, true)
+	task.delay(seconds + 0.05, function()
+		Movement.refresh(player)
+	end)
+	return true
+end
+
+--- Kijkt of de actieve deadlines nog gelden en zet anders alles terug.
+function Movement.refresh(player)
+	local data = state[player]
+	local stamp = now()
+	local frozen = data and data.freeze and data.freeze &gt; stamp
+	local levitated = data and data.levitate and data.levitate &gt; stamp
+	local slow = data and data.slow and data.slow.ends &gt; stamp
+
+	player:SetAttribute(&quot;Frozen&quot;, frozen and true or nil)
+	player:SetAttribute(&quot;Levitated&quot;, levitated and true or nil)
+	if not frozen then
+		local humanoid, root = parts(player)
+		if root and root.Anchored then
+			root.Anchored = false
+		end
+		if humanoid and not levitated and humanoid.PlatformStand then
+			humanoid.PlatformStand = false
+		end
+	end
+	if not levitated then
+		local humanoid = parts(player)
+		if humanoid and humanoid.PlatformStand and not frozen then
+			humanoid.PlatformStand = false
+		end
+	end
+	if slow then
+		player:SetAttribute(&quot;SlowScale&quot;, data.slow.factor)
+		player:SetAttribute(&quot;Slowed&quot;, true)
+	else
+		player:SetAttribute(&quot;SlowScale&quot;, nil)
+		player:SetAttribute(&quot;Slowed&quot;, nil)
+	end
+end
+
+--- De vangnetten: niets blijft hangen zonder dat er een status voor is.
+local function watchdog()
+	local stamp = now()
+	for _, player in ipairs(Players:GetPlayers()) do
+		local data = state[player]
+		local humanoid, root = parts(player)
+
+		if humanoid and humanoid.Health &gt; 0 then
+			local frozen = data and data.freeze and data.freeze &gt; stamp
+			local levitated = data and data.levitate and data.levitate &gt; stamp
+			local slowUntil = data and data.slow and data.slow.ends &gt; stamp
+
+			-- 1. losse anchoring
+			if root and root.Anchored and not frozen then
+				root.Anchored = false
+			end
+			-- 2. losse PlatformStand
+			if humanoid.PlatformStand and not (levitated or frozen) then
+				humanoid.PlatformStand = false
+			end
+			-- 3. wandelsnelheid die op 0 staat zonder reden
+			if humanoid.WalkSpeed &lt;= 0.05 and not (frozen or levitated) then
+				humanoid.WalkSpeed = BASE_WALK
+			end
+			-- 4. onzinnig hoge snelheid
+			if humanoid.WalkSpeed &gt; MAX_WALK then
+				humanoid.WalkSpeed = MAX_WALK
+			end
+			-- 5. attributen die niet meer kloppen
+			if not slowUntil and player:GetAttribute(&quot;Slowed&quot;) then
+				player:SetAttribute(&quot;Slowed&quot;, nil)
+				player:SetAttribute(&quot;SlowScale&quot;, nil)
+			end
+			if not frozen and player:GetAttribute(&quot;Frozen&quot;) then
+				player:SetAttribute(&quot;Frozen&quot;, nil)
+			end
+			if not levitated and player:GetAttribute(&quot;Levitated&quot;) then
+				player:SetAttribute(&quot;Levitated&quot;, nil)
+			end
+		elseif humanoid and humanoid.Health &lt;= 0 then
+			Movement.release(player)
+		end
+	end
+end
+
+local function track(player)
+	state[player] = state[player] or {}
+	player.CharacterAdded:Connect(function()
+		state[player] = {}
+		Movement.resetCharacter(player)
+	end)
+	player.CharacterRemoving:Connect(function()
+		state[player] = {}
+	end)
+end
+
+local accumulator = 0
+function Movement.init()
+	for _, player in ipairs(Players:GetPlayers()) do
+		track(player)
+	end
+	Players.PlayerAdded:Connect(track)
+	Players.PlayerRemoving:Connect(function(player)
+		state[player] = nil
+	end)
+
+	RunService.Heartbeat:Connect(function(dt)
+		accumulator = accumulator + dt
+		if accumulator &gt;= (Config.Movement.statusWatchdog or 0.5) then
+			accumulator = 0
+			local ok, err = pcall(watchdog)
+			if not ok then
+				warn(&quot;[Movement] watchdog: &quot; .. tostring(err))
+			end
+		end
+	end)
+	print(&quot;[Movement] statusbewaking actief (geen vastzittende spelers)&quot;)
+end
+
+return Movement
+</ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX00000013">
 				<Properties>
 					<string name="Name">Npc</string>
 					<ProtectedString name="Source">--[[
-	Npc.lua  —  Test-NPC&#x27;s met een eigen woordenschat en een attack-bot
+	Npc.lua  —  Test-NPC&#x27;s met een eigen woordenschat en een echte attack-bot
 
-	Waarom: je wil kunnen testen zonder tegen een echte speler te vechten.
-	Een NPC:
-	  • heeft een klein setje random woorden (Config.Testing.npcWords)
-	  • laat die woorden boven zijn hoofd zien (BillboardGui)
-	  • loopt op je af en slaat je als je binnen bereik staat
-	  • &quot;cast&quot; af en toe een van zijn woorden (visueel element + knockback)
+	Wat er eerst mis was:
+	  • de rig had geen echte joints, alleen welds → de Humanoid kon niet lopen
+	    en de NPC hing/lag in de lucht in plaats van op de grond
+	  • de NPC alleen bewoog als je al bijna tegen hem aan stond
+	  • aanvallen deden niets omdat hij nooit in bereik kwam
 
-	Alleen actief als Config.Testing.spawnNpcButton aan staat.
+	Nu:
+	  • echte R6-rig met Motor6D-gewrichten (zoals een speler) → zwaartekracht,
+	    lopen en springen werken; armen en benen zwaaien mee tijdens het lopen
+	  • de NPC ziet je vanaf `Config.Testing.npcAggroRange` en komt op je af,
+	    rent sneller als hij ver weg is, springt over obstakels
+	  • binnen `npcAttackRange` slaat hij met `npcDamage` (cooldown per NPC)
+	  • hij kent een paar random woorden (boven zijn hoofd) en cast ze soms
+	  • automatische spawning rond spelers (Config.Testing.autoSpawnNpcs)
 ]]
 
 local Players = game:GetService(&quot;Players&quot;)
@@ -12709,6 +13257,10 @@ local Npc = {}
 local T = Config.Testing
 local active = {}
 
+local RNG = Random.new()
+
+-- === hulpjes ===============================================================
+
 local function makePart(parent, name, size, color, shape)
 	local part = Instance.new(&quot;Part&quot;)
 	part.Name = name
@@ -12717,6 +13269,8 @@ local function makePart(parent, name, size, color, shape)
 	part.Material = Enum.Material.SmoothPlastic
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Anchored = false
+	part.CanCollide = false
 	part.Parent = parent
 	if shape then
 		part.Shape = shape
@@ -12724,11 +13278,22 @@ local function makePart(parent, name, size, color, shape)
 	return part
 end
 
+local function makeJoint(name, part0, part1, c0, c1)
+	local motor = Instance.new(&quot;Motor6D&quot;)
+	motor.Name = name
+	motor.Part0 = part0
+	motor.Part1 = part1
+	motor.C0 = c0
+	motor.C1 = c1
+	motor.Parent = part0
+	return motor
+end
+
 local function pickWords(count)
 	local words = {}
 	local rows = WordDatabase.ROWS
 	for _ = 1, count do
-		local row = rows[math.random(1, #rows)]
+		local row = rows[RNG:NextInteger(1, #rows)]
 		if row and row[1] then
 			words[#words + 1] = row[1]
 		end
@@ -12736,49 +13301,84 @@ local function pickWords(count)
 	return words
 end
 
+local function groundBelow(position)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = {}
+	for _, name in ipairs({ &quot;Effects&quot;, &quot;Chunks&quot; }) do
+		local found = Workspace:FindFirstChild(name)
+		if found then
+			ignore[#ignore + 1] = found
+		end
+	end
+	params.FilterDescendantsInstances = ignore
+
+	-- Bladeren/takken/stammen zijn geen grond: daar zakken we doorheen.
+	local origin = position + Vector3.new(0, 260, 0)
+	for _ = 1, 5 do
+		local hit = Workspace:Raycast(origin, Vector3.new(0, -520, 0), params)
+		if not hit then
+			break
+		end
+		local instance = hit.Instance
+		local name = instance and instance.Name or &quot;&quot;
+		local passing = name == &quot;Stam&quot; or name == &quot;Tak&quot; or name == &quot;Blad&quot; or name == &quot;Gras&quot; or name == &quot;ZandWind&quot;
+		if passing then
+			origin = hit.Position - Vector3.new(0, 0.5, 0)
+		else
+			return hit.Position
+		end
+	end
+	return position
+end
+
+-- === de rig ===============================================================
+
 local function buildRig(name, position, words)
 	local model = Instance.new(&quot;Model&quot;)
 	model.Name = name
 	model:SetAttribute(&quot;IsTestNpc&quot;, true)
 
-	local root = makePart(model, &quot;HumanoidRootPart&quot;, Vector3.new(2, 2, 1), Color3.fromRGB(255, 255, 255))
-	root.Transparency = 1
-	root.CanCollide = false
-	root.CFrame = CFrame.new(position)
-
-	local torso = makePart(model, &quot;Torso&quot;, Vector3.new(2, 2, 1), Color3.fromRGB(70, 80, 110))
-	torso.CFrame = root.CFrame
-
-	local head = makePart(model, &quot;Head&quot;, Vector3.new(1.6, 1.6, 1.6), Color3.fromRGB(235, 210, 190), Enum.PartType.Ball)
-	head.CFrame = torso.CFrame * CFrame.new(0, 1.9, 0)
-
-	local armLeft = makePart(model, &quot;LeftArm&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(70, 80, 110))
-	armLeft.CFrame = torso.CFrame * CFrame.new(-1.5, 0, 0)
-	local armRight = makePart(model, &quot;RightArm&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(70, 80, 110))
-	armRight.CFrame = torso.CFrame * CFrame.new(1.5, 0, 0)
-	local legLeft = makePart(model, &quot;LeftLeg&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(45, 50, 70))
-	legLeft.CFrame = torso.CFrame * CFrame.new(-0.55, -2, 0)
-	local legRight = makePart(model, &quot;RightLeg&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(45, 50, 70))
-	legRight.CFrame = torso.CFrame * CFrame.new(0.55, -2, 0)
-
-	for _, piece in ipairs({ torso, head, armLeft, armRight, legLeft, legRight }) do
-		local weld = Instance.new(&quot;WeldConstraint&quot;)
-		weld.Part0 = root
-		weld.Part1 = piece
-		weld.Parent = piece
+	local function part(partName, size, color, offset, shape)
+		local instance = makePart(model, partName, size, color, shape)
+		instance.CFrame = CFrame.new(position + offset)
+		return instance
 	end
 
-	local hum = Instance.new(&quot;Humanoid&quot;)
-	hum.RigType = Enum.HumanoidRigType.R6
-	hum.DisplayName = name
-	hum.MaxHealth = T.npcHealth
-	hum.Health = T.npcHealth
-	hum.WalkSpeed = 15
-	hum.HipHeight = 2
-	hum.JumpPower = 45
-	hum.UseJumpPower = true
-	hum.BreakJointsOnDeath = false
-	hum.Parent = model
+	local root = part(&quot;HumanoidRootPart&quot;, Vector3.new(2, 2, 1), Color3.fromRGB(255, 255, 255), Vector3.zero)
+	root.Transparency = 1
+	root.CanCollide = false
+	root.CanQuery = false
+
+	local torso = part(&quot;Torso&quot;, Vector3.new(2, 2, 1), Color3.fromRGB(66, 78, 110), Vector3.zero)
+	torso.CanCollide = true
+	torso.Material = Enum.Material.SmoothPlastic
+
+	local head = part(&quot;Head&quot;, Vector3.new(2, 1, 1), Color3.fromRGB(236, 213, 190), Vector3.new(0, 1.5, 0))
+	local leftArm = part(&quot;Left Arm&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(236, 213, 190), Vector3.new(-1.5, 0, 0))
+	local rightArm = part(&quot;Right Arm&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(236, 213, 190), Vector3.new(1.5, 0, 0))
+	local leftLeg = part(&quot;Left Leg&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(44, 52, 72), Vector3.new(-0.5, -2, 0))
+	local rightLeg = part(&quot;Right Leg&quot;, Vector3.new(1, 2, 1), Color3.fromRGB(44, 52, 72), Vector3.new(0.5, -2, 0))
+
+	makeJoint(&quot;RootJoint&quot;, root, torso, CFrame.new(), CFrame.new())
+	makeJoint(&quot;Neck&quot;, torso, head, CFrame.new(0, 1, 0), CFrame.new(0, -0.5, 0))
+	local leftShoulder = makeJoint(&quot;Left Shoulder&quot;, torso, leftArm, CFrame.new(-1.5, 0.5, 0), CFrame.new(0, 0.5, 0))
+	local rightShoulder = makeJoint(&quot;Right Shoulder&quot;, torso, rightArm, CFrame.new(1.5, 0.5, 0), CFrame.new(0, 0.5, 0))
+	local leftHip = makeJoint(&quot;Left Hip&quot;, torso, leftLeg, CFrame.new(-0.5, -1, 0), CFrame.new(0, 1, 0))
+	local rightHip = makeJoint(&quot;Right Hip&quot;, torso, rightLeg, CFrame.new(0.5, -1, 0), CFrame.new(0, 1, 0))
+
+	local humanoid = Instance.new(&quot;Humanoid&quot;)
+	humanoid.RigType = Enum.HumanoidRigType.R6
+	humanoid.DisplayName = name
+	humanoid.MaxHealth = T.npcHealth
+	humanoid.Health = T.npcHealth
+	humanoid.WalkSpeed = T.npcWalkSpeed
+	humanoid.JumpPower = 55
+	humanoid.UseJumpPower = true
+	humanoid.HipHeight = 2
+	humanoid.MaxSlopeAngle = 80
+	humanoid.BreakJointsOnDeath = false
+	humanoid.Parent = model
 
 	model.PrimaryPart = root
 	model.Parent = Workspace
@@ -12786,8 +13386,8 @@ local function buildRig(name, position, words)
 	-- woorden boven het hoofd
 	local billboard = Instance.new(&quot;BillboardGui&quot;)
 	billboard.Name = &quot;NpcWords&quot;
-	billboard.Size = UDim2.fromOffset(230, 44)
-	billboard.StudsOffset = Vector3.new(0, 2.4, 0)
+	billboard.Size = UDim2.fromOffset(240, 46)
+	billboard.StudsOffset = Vector3.new(0, 2.2, 0)
 	billboard.AlwaysOnTop = true
 	billboard.Adornee = head
 	billboard.Parent = head
@@ -12803,23 +13403,33 @@ local function buildRig(name, position, words)
 	label.Text = table.concat(words, &quot;  ·  &quot;)
 	label.Parent = billboard
 
-	local labelCorner = Instance.new(&quot;UICorner&quot;)
-	labelCorner.CornerRadius = UDim.new(0, 8)
-	labelCorner.Parent = label
+	local corner = Instance.new(&quot;UICorner&quot;)
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = label
 
-	local labelStroke = Instance.new(&quot;UIStroke&quot;)
-	labelStroke.Color = Color3.fromRGB(255, 255, 255)
-	labelStroke.Thickness = 1.5
-	labelStroke.Parent = label
+	local stroke = Instance.new(&quot;UIStroke&quot;)
+	stroke.Color = Color3.fromRGB(255, 255, 255)
+	stroke.Thickness = 1.5
+	stroke.Parent = label
 
-	return model, hum, head, words
+	return model, {
+		humanoid = humanoid,
+		root = root,
+		torso = torso,
+		head = head,
+		leftShoulder = leftShoulder,
+		rightShoulder = rightShoulder,
+		leftHip = leftHip,
+		rightHip = rightHip,
+	}
 end
 
---- Kleine visuele klap: een neon bol die meteen weer verdwijnt.
-local function burst(position, color)
+-- === effecten =============================================================
+
+local function burst(position, color, size)
 	local ball = Instance.new(&quot;Part&quot;)
 	ball.Shape = Enum.PartType.Ball
-	ball.Size = Vector3.new(3, 3, 3)
+	ball.Size = Vector3.new(size or 3, size or 3, size or 3)
 	ball.Position = position
 	ball.Anchored = true
 	ball.CanCollide = false
@@ -12828,27 +13438,28 @@ local function burst(position, color)
 	ball.Material = Enum.Material.Neon
 	ball.Color = color
 	ball.Parent = Workspace
-
 	task.delay(0.18, function()
 		ball:Destroy()
 	end)
 end
 
-local function nearestTarget(npcRoot)
-	local bestPlayer, bestDistance = nil, math.huge
+local function nearestPlayer(fromPosition, range)
+	local bestPlayer, bestRoot, bestDistance = nil, nil, math.huge
 	for _, player in ipairs(Players:GetPlayers()) do
 		local character = player.Character
-		local hrp = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
-		local hum = character and character:FindFirstChildOfClass(&quot;Humanoid&quot;)
-		if hrp and hum and hum.Health &gt; 0 then
-			local distance = (hrp.Position - npcRoot.Position).Magnitude
-			if distance &lt; bestDistance then
-				bestPlayer, bestDistance = player, distance
+		local humanoid = character and character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+		local root = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
+		if humanoid and root and humanoid.Health &gt; 0 then
+			local distance = (root.Position - fromPosition).Magnitude
+			if distance &lt;= range and distance &lt; bestDistance then
+				bestPlayer, bestRoot, bestDistance = player, root, distance
 			end
 		end
 	end
-	return bestPlayer, bestDistance
+	return bestPlayer, bestRoot, bestDistance
 end
+
+-- === spawnen ==============================================================
 
 local function removeOldest()
 	local entry = table.remove(active, 1)
@@ -12857,29 +13468,41 @@ local function removeOldest()
 	end
 end
 
-function Npc.spawn(position, name)
-	if #active &gt;= (T.maxNpcs or 3) then
+function Npc.spawn(position, name, options)
+	options = options or {}
+	local mobs = 0
+	for _, entry in ipairs(active) do
+		if entry.auto then
+			mobs = mobs + 1
+		end
+	end
+	if #active &gt;= (T.maxNpcs or 6) or (options.auto and mobs &gt;= (T.autoSpawnMax or 5)) then
 		removeOldest()
 	end
 
 	local words = pickWords(T.npcWords or 3)
-	local npcName = name or (&quot;TestNPC_&quot; .. math.random(100, 999))
-	local model, hum, head, npcWords = buildRig(npcName, position, words)
-	local root = model.PrimaryPart
+	local npcName = name or (&quot;TestNPC_&quot; .. RNG:NextInteger(100, 999))
+	local ground = groundBelow(position)
+	local spawnAt = ground + Vector3.new(0, 4, 0)
+	local model, rig = buildRig(npcName, spawnAt, words)
 
 	local entry = {
 		model = model,
-		humanoid = hum,
-		root = root,
-		head = head,
-		words = npcWords,
+		humanoid = rig.humanoid,
+		root = rig.root,
+		rig = rig,
+		words = words,
 		bornAt = os.clock(),
 		nextAttack = 0,
-		nextCast = os.clock() + math.random(5, 8),
+		nextCast = os.clock() + RNG:NextNumber(5, 8),
+		lastPosition = spawnAt,
+		stuckFor = 0,
+		auto = options.auto and true or false,
+		targetName = nil,
 	}
 	table.insert(active, entry)
 
-	hum.Died:Connect(function()
+	rig.humanoid.Died:Connect(function()
 		task.delay(1.5, function()
 			if model.Parent then
 				model:Destroy()
@@ -12887,108 +13510,229 @@ function Npc.spawn(position, name)
 		end)
 	end)
 
-	print(string.format(&quot;[Npc] %s gespawnd met woorden: %s&quot;, npcName, table.concat(npcWords, &quot;, &quot;)))
+	print(string.format(&quot;[Npc] %s gespawnd met woorden: %s&quot;, npcName, table.concat(words, &quot;, &quot;)))
 	return entry
 end
 
---- Spawnt een NPC een stukje voor de speler.
+--- Spawnt een NPC een stukje voor de speler (knop &quot;NPC +&quot;).
 function Npc.spawnForPlayer(player)
 	local character = player.Character
-	local hrp = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
-	local origin = hrp and hrp.Position or Vector3.new(0, 10, 0)
-	local look = hrp and hrp.CFrame.LookVector or Vector3.new(0, 0, -1)
-	local spot = origin + Vector3.new(look.X, 0, look.Z).Unit * 18 + Vector3.new(0, 6, 0)
+	local root = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
+	local origin = root and root.Position or Vector3.new(0, 20, 0)
+	local look = root and root.CFrame.LookVector or Vector3.new(0, 0, -1)
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude &lt; 0.1 then
+		flat = Vector3.new(0, 0, -1)
+	end
+	local spot = origin + flat.Unit * 20
 	return Npc.spawn(spot)
 end
 
-local function update()
+--- Automatisch een NPC in de buurt van een willekeurige speler.
+function Npc.spawnAutomatic()
+	local players = Players:GetPlayers()
+	if #players == 0 then
+		return nil
+	end
+	local player = players[RNG:NextInteger(1, #players)]
+	local character = player.Character
+	local root = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
+	if not root then
+		return nil
+	end
+	local angle = RNG:NextNumber(0, math.pi * 2)
+	local distance = RNG:NextNumber(T.autoSpawnMinDistance or 70, T.autoSpawnMaxDistance or 220)
+	local spot = root.Position + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+	return Npc.spawn(spot, nil, { auto = true })
+end
+
+-- === gedrag ===============================================================
+
+local function animate(entry, moving, speed)
+	local rig = entry.rig
+	local clock = os.clock()
+	local swing = moving and math.sin(clock * (6 + math.min(speed, 26) * 0.35)) * 0.65 or 0
+	rig.leftShoulder.Transform = CFrame.Angles(swing, 0, 0)
+	rig.rightShoulder.Transform = CFrame.Angles(-swing, 0, 0)
+	rig.leftHip.Transform = CFrame.Angles(-swing, 0, 0)
+	rig.rightHip.Transform = CFrame.Angles(swing, 0, 0)
+end
+
+local function attack(entry, target, targetRoot, now)
+	entry.nextAttack = now + (T.npcAttackCooldown or 1.2)
+	local humanoid = target.Character and target.Character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+	if not humanoid or humanoid.Health &lt;= 0 then
+		return
+	end
+	if target.Character:GetAttribute(&quot;InSafeZone&quot;) then
+		return
+	end
+
+	-- armzwaai als &quot;animatie&quot;
+	entry.rig.rightShoulder.Transform = CFrame.Angles(-2.2, 0, 0)
+	entry.rig.leftShoulder.Transform = CFrame.Angles(0.6, 0, 0)
+	task.delay(0.22, function()
+		if entry.model.Parent then
+			entry.rig.rightShoulder.Transform = CFrame.Angles(0, 0, 0)
+			entry.rig.leftShoulder.Transform = CFrame.Angles(0, 0, 0)
+		end
+	end)
+
+	local defense = target:GetAttribute(&quot;BuffDefense&quot;) or 1
+	local damage = (T.npcDamage or 8) / math.max(defense, 1)
+	humanoid:TakeDamage(damage)
+
+	burst(targetRoot.Position + Vector3.new(0, 1, 0), Color3.fromRGB(255, 80, 80), 4)
+	local push = targetRoot.Position - entry.root.Position
+	push = Vector3.new(push.X, 0, push.Z)
+	if push.Magnitude &gt; 0.1 then
+		targetRoot.AssemblyLinearVelocity = targetRoot.AssemblyLinearVelocity
+			+ push.Unit * 14
+			+ Vector3.new(0, 6, 0)
+	end
+	print(string.format(&quot;[Npc] %s slaat %s voor %.0f schade&quot;, entry.model.Name, target.Name, damage))
+end
+
+local function castWord(entry, target, targetRoot)
+	entry.nextCast = os.clock() + RNG:NextNumber(8, 13)
+	local word = entry.words[RNG:NextInteger(1, #entry.words)]
+	if not (word and targetRoot) then
+		return
+	end
+	burst(targetRoot.Position + Vector3.new(0, 2, 0), Color3.fromRGB(120, 200, 255), 5)
+	local push = targetRoot.Position - entry.root.Position
+	push = Vector3.new(push.X, 0, push.Z)
+	if push.Magnitude &gt; 0.1 then
+		targetRoot.AssemblyLinearVelocity = targetRoot.AssemblyLinearVelocity + push.Unit * 26
+	end
+	local announce = Remotes.serverEvent(&quot;Effects/Announce&quot;)
+	announce:FireAllClients({ playerName = entry.model.Name, slug = word })
+	print(string.format(&quot;[Npc] %s gebruikte «%s»&quot;, entry.model.Name, word))
+end
+
+local function updateEntry(entry, now)
+	local model = entry.model
+	local humanoid = entry.humanoid
+	local root = entry.root
+
+	if not model.Parent or not humanoid or humanoid.Health &lt;= 0 then
+		return false
+	end
+	if now - entry.bornAt &gt; (T.npcLifetime or 300) then
+		model:Destroy()
+		return false
+	end
+
+	local target, targetRoot, distance = nearestPlayer(root.Position, T.npcAggroRange or 400)
+	entry.targetName = target and target.Name or nil
+
+	if not target then
+		humanoid.WalkSpeed = T.npcWalkSpeed or 19
+		humanoid:MoveTo(root.Position)
+		animate(entry, false, 0)
+		return true
+	end
+
+	if distance &gt; (T.npcAttackRange or 10) then
+		-- achtervolgen
+		humanoid.WalkSpeed = distance &gt; 40 and (T.npcChaseSpeed or 26) or (T.npcWalkSpeed or 19)
+		humanoid:MoveTo(targetRoot.Position)
+
+		-- vastgelopen? springen
+		local travelled = (root.Position - entry.lastPosition).Magnitude
+		if travelled &lt; 0.6 then
+			entry.stuckFor = entry.stuckFor + 0.2
+			if entry.stuckFor &gt; 1.2 and T.npcJump then
+				humanoid.Jump = true
+				entry.stuckFor = 0
+			end
+		else
+			entry.stuckFor = 0
+		end
+		entry.lastPosition = root.Position
+		animate(entry, true, humanoid.WalkSpeed)
+	else
+		-- in bereik: stoppen en slaan
+		humanoid.WalkSpeed = 0
+		humanoid:MoveTo(root.Position)
+		animate(entry, false, 0)
+		if now &gt; entry.nextAttack then
+			attack(entry, target, targetRoot, now)
+		end
+		if now &gt; entry.nextCast then
+			castWord(entry, target, targetRoot)
+		end
+	end
+
+	return true
+end
+
+local function step()
 	local now = os.clock()
 	for index = #active, 1, -1 do
 		local entry = active[index]
-		local model = entry.model
-		local hum = entry.humanoid
-		local root = entry.root
-
-		if not model.Parent or not hum or hum.Health &lt;= 0 then
+		local ok, alive = pcall(updateEntry, entry, now)
+		if not ok then
+			warn(&quot;[Npc] fout: &quot; .. tostring(alive))
+			alive = false
+		end
+		if not alive then
 			table.remove(active, index)
-		elseif now - entry.bornAt &gt; (T.npcLifetime or 240) then
-			model:Destroy()
-			table.remove(active, index)
-		else
-			local target, distance = nearestTarget(root)
-			if target then
-				local targetHrp = target.Character and target.Character:FindFirstChild(&quot;HumanoidRootPart&quot;)
-				if targetHrp then
-					if distance &gt; (T.npcAttackRange or 9) * 0.8 then
-						hum:MoveTo(targetHrp.Position)
-					else
-						hum:MoveTo(root.Position)
-
-						-- sla de speler
-						if now &gt; entry.nextAttack then
-							entry.nextAttack = now + (T.npcAttackCooldown or 1.2)
-							local targetHum = target.Character:FindFirstChildOfClass(&quot;Humanoid&quot;)
-							if targetHum then
-								targetHum:TakeDamage(T.npcDamage or 8)
-								burst(targetHrp.Position, Color3.fromRGB(255, 90, 90))
-							end
-						end
-
-						-- cast af en toe een van zijn woorden
-						if now &gt; entry.nextCast then
-							entry.nextCast = now + math.random(7, 11)
-							local word = entry.words[math.random(1, #entry.words)]
-							if word and targetHrp then
-								burst(targetHrp.Position + Vector3.new(0, 2, 0), Color3.fromRGB(120, 200, 255))
-								local push = (targetHrp.Position - root.Position)
-								push = Vector3.new(push.X, 0, push.Z).Unit * 40
-								targetHrp.AssemblyLinearVelocity = targetHrp.AssemblyLinearVelocity + push
-								local announce = Remotes.serverEvent(&quot;Effects/Announce&quot;)
-								announce:FireAllClients({
-									playerName = model.Name,
-									slug = word,
-								})
-								print(string.format(&quot;[Npc] %s gebruikte «%s»&quot;, model.Name, word))
-							end
-						end
-					end
-				end
-			end
 		end
 	end
 end
 
+-- === starten ==============================================================
+
 function Npc.init()
-	if not T.spawnNpcButton then
-		return
+	if T.spawnNpcButton then
+		local remote = Remotes.serverEvent(&quot;Debug/SpawnNpc&quot;)
+		remote.OnServerEvent:Connect(function(player)
+			Npc.spawnForPlayer(player)
+		end)
 	end
 
-	local remote = Remotes.serverEvent(&quot;Debug/SpawnNpc&quot;)
-	remote.OnServerEvent:Connect(function(player)
-		Npc.spawnForPlayer(player)
-	end)
-
 	local accumulator = 0
+	local autoAccumulator = 0
 	RunService.Heartbeat:Connect(function(dt)
 		accumulator = accumulator + dt
 		if accumulator &gt;= 0.2 then
 			accumulator = 0
-			update()
+			step()
+		end
+
+		if T.autoSpawnNpcs then
+			autoAccumulator = autoAccumulator + dt
+			if autoAccumulator &gt;= (T.autoSpawnInterval or 15) then
+				autoAccumulator = 0
+				local ok, err = pcall(Npc.spawnAutomatic)
+				if not ok then
+					warn(&quot;[Npc] auto-spawn: &quot; .. tostring(err))
+				end
+			end
 		end
 	end)
 
-	print(&quot;[Npc] test-NPC&#x27;s actief (knop NPC rechtsboven)&quot;)
+	print(string.format(
+		&quot;[Npc] test-NPC&#x27;s actief (auto-spawn: %s, max %d)&quot;,
+		tostring(T.autoSpawnNpcs),
+		T.autoSpawnMax or 5
+	))
 end
 
 function Npc.count()
 	return #active
 end
 
+function Npc.list()
+	return active
+end
+
 return Npc
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000012">
+			<Item class="ModuleScript" referent="RBX00000014">
 				<Properties>
 					<string name="Name">PlayerState</string>
 					<ProtectedString name="Source">--[[
@@ -13181,7 +13925,7 @@ return PlayerState
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000013">
+			<Item class="ModuleScript" referent="RBX00000015">
 				<Properties>
 					<string name="Name">RealityBar</string>
 					<ProtectedString name="Source">--[[
@@ -13373,11 +14117,11 @@ return RealityBar
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="Folder" referent="RBX00000014">
+			<Item class="Folder" referent="RBX00000016">
 				<Properties>
 					<string name="Name">effects</string>
 				</Properties>
-				<Item class="ModuleScript" referent="RBX00000015">
+				<Item class="ModuleScript" referent="RBX00000017">
 					<Properties>
 						<string name="Name">aircraft</string>
 						<ProtectedString name="Source">--[[
@@ -13579,7 +14323,7 @@ return Aircraft
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000016">
+				<Item class="ModuleScript" referent="RBX00000018">
 					<Properties>
 						<string name="Name">buff</string>
 						<ProtectedString name="Source">--[[
@@ -13720,7 +14464,7 @@ return Buff
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000017">
+				<Item class="ModuleScript" referent="RBX00000019">
 					<Properties>
 						<string name="Name">core</string>
 						<ProtectedString name="Source">--[[
@@ -13750,6 +14494,7 @@ local Config = require(ReplicatedStorage.shared.Config)
 local Build = require(ReplicatedStorage.shared.Build)
 
 local Effects = require(script.Parent.Parent.Effects)
+local Drive = require(script.Parent.Parent.Drive)
 
 local Core = {}
 Core.handles = {
@@ -13766,8 +14511,8 @@ Core.handles = {
 	[&quot;superstrengt&quot;] = true,
 	[&quot;grip&quot;] = true,
 	[&quot;robotarms&quot;] = true,
-	[&quot;blackhole&quot;] = true,
-	[&quot;tornado&quot;] = true,
+	-- blackhole/tornado gaan bewust NIET meer via de disaster-handler: die
+	-- duwde spelers alleen maar omhoog. Ze gebruiken nu de verb-engine (pull).
 }
 
 local function playerCharacter(player)
@@ -13779,79 +14524,211 @@ local function playerCharacter(player)
 end
 
 -- === &quot;bugy&quot; ===============================================================
+-- Een echte buggy: open frame, rolkooi, dikke achterwielen, spoiler, koplampen
+-- en (belangrijk) échte besturing via Systems/Drive.lua, zodat hij rijdt.
+local function weldTo(parent, pieces)
+	for _, piece in ipairs(pieces) do
+		local weld = Instance.new(&quot;WeldConstraint&quot;)
+		weld.Part0 = parent
+		weld.Part1 = piece
+		weld.Parent = parent
+	end
+end
+
 local function spawnBugy(ctx)
 	local character, humanoid = playerCharacter(ctx.player)
 	local origin = character and character:FindFirstChild(&quot;HumanoidRootPart&quot;)
-	local base = origin and origin.CFrame * CFrame.new(0, 3, -8) or CFrame.new(0, 10, 0)
+	local base = (origin and origin.CFrame * CFrame.new(0, 3.2, -11)) or CFrame.new(0, 12, 0)
 
 	local model = Instance.new(&quot;Model&quot;)
 	model.Name = &quot;Bugy_&quot; .. ctx.player.Name
 	model.Parent = ctx.folder
 
-	local chassis = Build.part({
-		parent = model,
-		name = &quot;Chassis&quot;,
-		size = Vector3.new(6, 2.4, 11),
-		cframe = base,
-		color = Color3.fromRGB(255, 176, 40),
-		material = Enum.Material.Metal,
-		canCollide = true,
-		anchored = false,
-		canTouch = true,
-		massless = false,
-	})
-	chassis:SetAttribute(&quot;Hydroplane&quot;, true)
-	chassis:SetAttribute(&quot;SelfRighting&quot;, true)
-
-	local seat = Instance.new(&quot;VehicleSeat&quot;)
-	seat.Name = &quot;Bestuurder&quot;
-	seat.Size = Vector3.new(3, 0.6, 3)
-	seat.CFrame = base * CFrame.new(0, 1.6, 0)
-	seat.Anchored = false
-	seat.Massless = true
-	seat.Parent = model
-	seat:SetAttribute(&quot;WordSlug&quot;, &quot;bugy&quot;)
-
-	local weld = Instance.new(&quot;WeldConstraint&quot;)
-	weld.Part0 = chassis
-	weld.Part1 = seat
-	weld.Parent = chassis
-
-	for i, offset in ipairs({ Vector3.new(-3, -1, 3.4), Vector3.new(3, -1, 3.4), Vector3.new(-3, -1, -3.4), Vector3.new(3, -1, -3.4) }) do
-		local wheel = Build.part({
+	local function piece(name, size, cframe, color, material, collide)
+		local part = Build.part({
 			parent = model,
-			name = &quot;Wiel&quot; .. i,
-			size = Vector3.new(0.8, 2.6, 2.6),
-			cframe = base * CFrame.new(offset),
-			color = Color3.fromRGB(30, 30, 34),
-			material = Enum.Material.Rubber,
-			shape = Enum.PartType.Cylinder,
+			name = name,
+			size = size,
+			cframe = cframe,
+			color = color,
+			material = material or Enum.Material.Wood,
 			anchored = false,
-			massless = true,
+			canCollide = collide and true or false,
+			canTouch = collide and true or false,
 		})
-		wheel.Orientation = Vector3.new(0, 0, 90)
-		local wheelWeld = Instance.new(&quot;WeldConstraint&quot;)
-		wheelWeld.Part0 = chassis
-		wheelWeld.Part1 = wheel
-		wheelWeld.Parent = chassis
+		return part
 	end
 
-	-- zelfrechter: zachte align naar &quot;wielen onder&quot;
-	local align = Instance.new(&quot;AlignOrientation&quot;)
-	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	align.MaxTorque = 40000
-	align.Responsiveness = 12
-	align.Parent = chassis
-	local attach = Instance.new(&quot;Attachment&quot;)
-	attach.Parent = chassis
+	local frameColor = Color3.fromRGB(255, 176, 40)
+	local darkMetal = Color3.fromRGB(52, 56, 64)
+	local rubber = Color3.fromRGB(24, 24, 28)
 
-	Build.label(chassis, &quot;«bugy» &quot; .. (ctx.player.DisplayName or ctx.player.Name), Color3.fromRGB(255, 200, 90))
-	Build.particles(chassis, {
-		rate = 12,
-		color = ColorSequence.new(Color3.fromRGB(255, 210, 120)),
-		sizeStart = 0.6,
-		glow = 0.4,
+	-- hoofdframe (draagt alles)
+	local chassis = piece(&quot;Chassis&quot;, Vector3.new(5.4, 1, 9.6), base, frameColor, Enum.Material.Metal, false)
+	chassis:SetAttribute(&quot;Hydroplane&quot;, true)
+	chassis:SetAttribute(&quot;SelfRighting&quot;, true)
+	chassis.CustomPhysicalProperties = PhysicalProperties.new(0.5, 0.2, 0.05, 1, 1)
+
+	-- neus + bumper
+	local nose = piece(&quot;Neus&quot;, Vector3.new(5, 1.2, 2.4), base * CFrame.new(0, 0.2, -5.2) * CFrame.Angles(math.rad(-8), 0, 0), frameColor, Enum.Material.Metal)
+	local bumper = piece(&quot;Bumper&quot;, Vector3.new(6, 0.8, 0.8), base * CFrame.new(0, -0.2, -6.3), darkMetal, Enum.Material.Metal)
+	local skid = piece(&quot;SkidPlate&quot;, Vector3.new(4.6, 0.5, 3), base * CFrame.new(0, -0.6, -4.4), darkMetal, Enum.Material.Metal)
+
+	-- rolkooi: vier buizen + dakbalk
+	local cageParts = {}
+	for side = -1, 1, 2 do
+		local post = piece(
+			&quot;Kooi&quot; .. side,
+			Vector3.new(0.35, 3.6, 0.35),
+			base * CFrame.new(side * 2.1, 1.6, 0.6) * CFrame.Angles(math.rad(-10), 0, math.rad(side * -6)),
+			darkMetal,
+			Enum.Material.Metal
+		)
+		table.insert(cageParts, post)
+		local brace = piece(
+			&quot;KooiBeugel&quot; .. side,
+			Vector3.new(0.3, 0.3, 3.4),
+			base * CFrame.new(side * 2.1, 3.1, -0.9),
+			darkMetal,
+			Enum.Material.Metal
+		)
+		table.insert(cageParts, brace)
+	end
+	local roofBar = piece(&quot;KooiDak&quot;, Vector3.new(4.6, 0.3, 0.3), base * CFrame.new(0, 3.4, 0.6), darkMetal, Enum.Material.Metal)
+
+	-- bestuurdersstoel
+	local seat = Instance.new(&quot;VehicleSeat&quot;)
+	seat.Name = &quot;Bestuurder&quot;
+	seat.Size = Vector3.new(2.2, 0.5, 2.2)
+	seat.CFrame = base * CFrame.new(0, 0.8, 0.4)
+	seat.Color = Color3.fromRGB(40, 44, 52)
+	seat.Material = Enum.Material.Fabric
+	seat.Anchored = false
+	seat.CanCollide = false
+	seat.Parent = model
+
+	-- achterkant: motorblok + spoiler
+	local engine = piece(&quot;Motor&quot;, Vector3.new(3.4, 1.8, 2.2), base * CFrame.new(0, 0.5, 4), darkMetal, Enum.Material.Metal)
+	local spoiler = piece(&quot;Spoiler&quot;, Vector3.new(5.2, 0.3, 1.4), base * CFrame.new(0, 2.2, 4.4) * CFrame.Angles(math.rad(8), 0, 0), frameColor, Enum.Material.Metal)
+	for side = -1, 1, 2 do
+		local strut = piece(&quot;SpoilerPoot&quot; .. side, Vector3.new(0.3, 1.6, 0.3), base * CFrame.new(side * 1.9, 1.3, 4.3), darkMetal, Enum.Material.Metal)
+		table.insert(cageParts, strut)
+	end
+
+	-- koplampen
+	local lights = {}
+	for side = -1, 1, 2 do
+		local lamp = piece(&quot;Koplamp&quot; .. side, Vector3.new(1, 0.7, 0.4), base * CFrame.new(side * 1.7, 0.5, -6.1), Color3.fromRGB(255, 245, 200), Enum.Material.Neon)
+		local light = Instance.new(&quot;SpotLight&quot;)
+		light.Angle = 70
+		light.Range = 60
+		light.Brightness = 2
+		light.Face = Enum.NormalId.Front
+		light.Color = Color3.fromRGB(255, 240, 190)
+		light.Parent = lamp
+		table.insert(lights, lamp)
+		local tail = piece(&quot;Achterlamp&quot; .. side, Vector3.new(0.8, 0.5, 0.3), base * CFrame.new(side * 1.7, 0.6, 5.1), Color3.fromRGB(255, 60, 60), Enum.Material.Neon)
+		Build.particles(tail, {
+			rate = 4,
+			color = ColorSequence.new(Color3.fromRGB(255, 90, 90)),
+			sizeStart = 0.4,
+			glow = 1,
+		})
+	end
+
+	-- wielen: voor klein, achter dik. CanCollide = true, daar rust de buggy op.
+	local wheelSpecs = {
+		{ name = &quot;VoorLinks&quot;, x = -3.1, z = -3.3, radius = 1.15 },
+		{ name = &quot;VoorRechts&quot;, x = 3.1, z = -3.3, radius = 1.15 },
+		{ name = &quot;AchterLinks&quot;, x = -3.2, z = 3.4, radius = 1.45 },
+		{ name = &quot;AchterRechts&quot;, x = 3.2, z = 3.4, radius = 1.45 },
+	}
+	local wheels = {}
+	for _, spec in ipairs(wheelSpecs) do
+		local wheel = piece(
+			&quot;Wiel&quot; .. spec.name,
+			Vector3.new(1.1, spec.radius * 2, spec.radius * 2),
+			base * CFrame.new(spec.x, -1.15, spec.z),
+			rubber,
+			Enum.Material.Rubber,
+			true
+		)
+		wheel.CustomPhysicalProperties = PhysicalProperties.new(1.4, 0.55, 0.1, 1, 1)
+		wheel:SetAttribute(&quot;WheelRadius&quot;, spec.radius)
+		local hub = piece(
+			&quot;Naaf&quot; .. spec.name,
+			Vector3.new(1.2, 0.7, 0.7),
+			base * CFrame.new(spec.x * 0.92, -1.15, spec.z),
+			Color3.fromRGB(190, 195, 205),
+			Enum.Material.Metal,
+			false
+		)
+		table.insert(wheels, wheel)
+		table.insert(cageParts, hub)
+	end
+
+	-- alles aan het frame vast
+	local welded = { nose, bumper, skid, roofBar, engine, spoiler, seat }
+	for _, list in ipairs({ cageParts, lights, wheels }) do
+		for _, part in ipairs(list) do
+			welded[#welded + 1] = part
+		end
+	end
+	weldTo(chassis, welded)
+
+	-- uitlaat met deeltjes
+	local exhaust = piece(&quot;Uitlaat&quot;, Vector3.new(0.8, 0.8, 1.6), base * CFrame.new(1.6, 0.2, 5.4), darkMetal, Enum.Material.Metal)
+	Build.particles(exhaust, {
+		rate = 20,
+		color = ColorSequence.new(Color3.fromRGB(220, 220, 225)),
+		sizeStart = 0.7,
+		glow = 0,
 	})
+	weldTo(chassis, { exhaust })
+
+	-- naambordje achterop
+	local plate = Instance.new(&quot;SurfaceGui&quot;)
+	plate.Name = &quot;Kenteken&quot;
+	plate.Face = Enum.NormalId.Back
+	plate.CanvasSize = Vector2.new(200, 80)
+	plate.Parent = engine
+	local plateLabel = Instance.new(&quot;TextLabel&quot;)
+	plateLabel.Size = UDim2.fromScale(1, 1)
+	plateLabel.BackgroundColor3 = Color3.fromRGB(245, 245, 240)
+	plateLabel.BorderSizePixel = 0
+	plateLabel.Font = Config.UI.fontBold
+	plateLabel.TextScaled = true
+	plateLabel.TextColor3 = Color3.fromRGB(30, 30, 30)
+	plateLabel.Text = &quot;BUGY&quot;
+	plateLabel.Parent = plate
+
+	Build.label(chassis, &quot;«bugy» &quot; .. (ctx.player.DisplayName or ctx.player.Name), frameColor)
+	Build.particles(chassis, {
+		rate = 10,
+		color = ColorSequence.new(Color3.fromRGB(255, 210, 120)),
+		sizeStart = 0.5,
+		glow = 0.3,
+	})
+
+	model:SetAttribute(&quot;DespawnAfter&quot;, 2400)
+
+	-- dít maakt hem rijdbaar
+	Drive.attach(model, chassis, seat, {
+		maxSpeed = Config.Vehicle.buggyMaxSpeed,
+		accel = Config.Vehicle.buggyAccel,
+		turnRate = Config.Vehicle.buggyTurnRate,
+		grip = 16,
+	})
+
+	-- autostart: spring er meteen in
+	task.delay(0.35, function()
+		if humanoid and character and character.Parent and seat.Parent then
+			pcall(function()
+				seat:Sit(humanoid)
+			end)
+		end
+	end)
+
 	return model
 end
 
@@ -13906,6 +14783,7 @@ local function activateFly(ctx)
 		humanoid.UseJumpPower = true
 		humanoid.JumpPower = 100
 	end
+	wings:SetAttribute(&quot;DespawnAfter&quot;, 7200) -- vleugels blijven bij het &quot;fly&quot;-woord
 	return wings
 end
 
@@ -14063,11 +14941,6 @@ function Core.spawn(ctx)
 		return spawnDomain(ctx)
 	elseif slug == &quot;superstrengt&quot; or slug == &quot;grip&quot; or slug == &quot;robotarms&quot; then
 		return activateGrip(ctx)
-	elseif slug == &quot;blackhole&quot; or slug == &quot;tornado&quot; then
-		local disaster = Effects.handlers.disaster
-		if disaster then
-			return disaster.spawn(ctx)
-		end
 	end
 	return false
 end
@@ -14077,7 +14950,7 @@ return Core
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000018">
+				<Item class="ModuleScript" referent="RBX0000001A">
 					<Properties>
 						<string name="Name">device</string>
 						<ProtectedString name="Source">--[[
@@ -14256,7 +15129,7 @@ return Device
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX00000019">
+				<Item class="ModuleScript" referent="RBX0000001B">
 					<Properties>
 						<string name="Name">disaster</string>
 						<ProtectedString name="Source">--[[
@@ -14439,7 +15312,7 @@ return Disaster
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX0000001A">
+				<Item class="ModuleScript" referent="RBX0000001C">
 					<Properties>
 						<string name="Name">generic</string>
 						<ProtectedString name="Source">--[[
@@ -14526,7 +15399,7 @@ return Generic
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX0000001B">
+				<Item class="ModuleScript" referent="RBX0000001D">
 					<Properties>
 						<string name="Name">structure</string>
 						<ProtectedString name="Source">--[[
@@ -14642,7 +15515,7 @@ return Structure
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX0000001C">
+				<Item class="ModuleScript" referent="RBX0000001E">
 					<Properties>
 						<string name="Name">vehicle</string>
 						<ProtectedString name="Source">--[[
@@ -14663,8 +15536,17 @@ return Structure
 local ReplicatedStorage = game:GetService(&quot;ReplicatedStorage&quot;)
 local Build = require(ReplicatedStorage.shared.Build)
 local Effects = require(script.Parent.Parent.Effects)
+local Drive = require(script.Parent.Parent.Drive)
 
 local Vehicle = {}
+
+local function weldTo(basePart, part)
+	local weld = Instance.new(&quot;WeldConstraint&quot;)
+	weld.Part0 = basePart
+	weld.Part1 = part
+	weld.Parent = basePart
+	return weld
+end
 
 local SPECS = {
 	car = { size = Vector3.new(7, 2.6, 15), speed = 90, wheels = 4, color = Color3.fromRGB(220, 60, 60) },
@@ -14728,14 +15610,86 @@ function Vehicle.spawn(ctx)
 			material = Enum.Material.Rubber,
 			shape = Enum.PartType.Cylinder,
 			anchored = false,
-			massless = true,
+			massless = false,
+			canCollide = true,
+			canTouch = true,
 		})
-		wheel.Orientation = Vector3.new(0, 0, 90)
 		local wheelWeld = Instance.new(&quot;WeldConstraint&quot;)
 		wheelWeld.Part0 = chassis
 		wheelWeld.Part1 = wheel
 		wheelWeld.Parent = chassis
 	end
+
+	-- cabine, ruit, lampen en spoiler (zodat het geen &quot;blok + wielen&quot; is)
+	local cabin = Build.part({
+		parent = model,
+		name = &quot;Cabine&quot;,
+		size = Vector3.new(spec.size.X * 0.82, spec.size.Y * 0.9, spec.size.Z * 0.42),
+		cframe = base * CFrame.new(0, spec.size.Y * 0.75, -spec.size.Z * 0.08),
+		color = Color3.fromRGB(45, 50, 62),
+		material = Enum.Material.SmoothPlastic,
+		anchored = false,
+		canCollide = false,
+	})
+	weldTo(chassis, cabin)
+
+	local glass = Build.part({
+		parent = model,
+		name = &quot;Ruit&quot;,
+		size = Vector3.new(spec.size.X * 0.72, spec.size.Y * 0.55, 0.4),
+		cframe = base * CFrame.new(0, spec.size.Y * 0.95, -spec.size.Z * 0.28) * CFrame.Angles(math.rad(-18), 0, 0),
+		color = Color3.fromRGB(150, 210, 255),
+		material = Enum.Material.Glass,
+		transparency = 0.35,
+		anchored = false,
+		canCollide = false,
+	})
+	weldTo(chassis, glass)
+
+	for side = -1, 1, 2 do
+		local headlight = Build.part({
+			parent = model,
+			name = &quot;Koplamp&quot; .. side,
+			size = Vector3.new(1.1, 0.6, 0.4),
+			cframe = base * CFrame.new(side * spec.size.X * 0.32, 0, -spec.size.Z / 2 - 0.1),
+			color = Color3.fromRGB(255, 245, 200),
+			material = Enum.Material.Neon,
+			anchored = false,
+			canCollide = false,
+		})
+		local spot = Instance.new(&quot;SpotLight&quot;)
+		spot.Angle = 65
+		spot.Range = 70
+		spot.Brightness = 2
+		spot.Face = Enum.NormalId.Front
+		spot.Color = Color3.fromRGB(255, 240, 200)
+		spot.Parent = headlight
+		weldTo(chassis, headlight)
+
+		local taillight = Build.part({
+			parent = model,
+			name = &quot;Achterlamp&quot; .. side,
+			size = Vector3.new(0.9, 0.5, 0.3),
+			cframe = base * CFrame.new(side * spec.size.X * 0.32, 0, spec.size.Z / 2 + 0.1),
+			color = Color3.fromRGB(255, 70, 70),
+			material = Enum.Material.Neon,
+			anchored = false,
+			canCollide = false,
+		})
+		weldTo(chassis, taillight)
+	end
+
+	local spoiler = Build.part({
+		parent = model,
+		name = &quot;Spoiler&quot;,
+		size = Vector3.new(spec.size.X * 0.9, 0.3, 1.2),
+		cframe = base * CFrame.new(0, spec.size.Y * 0.9, spec.size.Z * 0.42),
+		color = spec.color,
+		material = Enum.Material.Metal,
+		anchored = false,
+		canCollide = false,
+	})
+	weldTo(chassis, spoiler)
 
 	-- boten en raketten: geen wielen, wel een straal/boeggolf
 	if spec.wheels == 0 then
@@ -14767,6 +15721,15 @@ function Vehicle.spawn(ctx)
 	end
 
 	Build.label(chassis, ctx.word.persona ~= &quot;&quot; and ctx.word.persona or (&quot;«&quot; .. ctx.word.slug .. &quot;»&quot;), Color3.fromRGB(240, 245, 255))
+
+	model:SetAttribute(&quot;DespawnAfter&quot;, 900)
+
+	-- rijden: throttle/steer van de VehicleSeat -&gt; echte physics
+	Drive.attach(model, chassis, seat, {
+		maxSpeed = spec.speed,
+		turnRate = spec.wheels == 0 and 2.0 or 2.6,
+		grip = spec.wheels == 0 and 6 or 14,
+	})
 	return model
 end
 
@@ -14783,7 +15746,7 @@ return Vehicle
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX0000001D">
+				<Item class="ModuleScript" referent="RBX0000001F">
 					<Properties>
 						<string name="Name">verb</string>
 						<ProtectedString name="Source">--[[
@@ -14809,6 +15772,7 @@ local Workspace = game:GetService(&quot;Workspace&quot;)
 local Config = require(ReplicatedStorage.shared.Config)
 local Build = require(ReplicatedStorage.shared.Build)
 local Effects = require(script.Parent.Parent.Effects)
+local Movement = require(script.Parent.Parent.Movement)
 
 local Verb = {}
 
@@ -15018,17 +15982,20 @@ local function auraOn(ctx, color, rate, duration, size)
 	if not root then
 		return nil
 	end
+	local auraSize = math.min(size or 6, 7)
 	local aura = Build.part({
 		parent = ctx.player.Character,
 		name = &quot;VerbAura&quot;,
-		size = Vector3.new(size or 7, size or 7, size or 7),
+		size = Vector3.new(auraSize, auraSize, auraSize),
 		cframe = root.CFrame,
 		color = color,
 		material = Enum.Material.Neon,
 		shape = Enum.PartType.Ball,
-		transparency = 0.85,
+		transparency = 0.88,
 		anchored = false,
 		canCollide = false,
+		canTouch = false,
+		massless = true, -- essentieel: anders wordt je karakter loodzwaar
 	})
 	aura.CanQuery = false
 	local weld = Instance.new(&quot;WeldConstraint&quot;)
@@ -15706,7 +16673,7 @@ function VERBS.clone(ctx, spec)
 	return true
 end
 
--- 11. freeze ---------------------------------------------------------------
+-- 11. freeze: vijanden vast in ijs ----------------------------------------
 function VERBS.freeze(ctx, spec)
 	local model = newModel(ctx, &quot;_freeze&quot;)
 	local position = originOf(ctx.player)
@@ -15716,32 +16683,25 @@ function VERBS.freeze(ctx, spec)
 
 	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
 		if not safeZone(entry.character) then
-		local ice = Build.part({
-			parent = model,
-			name = &quot;Ijs&quot;,
-			size = Vector3.new(6, 8, 6),
-			position = entry.root.Position,
-			color = color,
-			material = Enum.Material.Ice,
-			anchored = true,
-			transparency = 0.25,
-			canCollide = true,
-		})
-		ice.CanQuery = false
-		pcall(function()
-			entry.root.Anchored = true
-		end)
-		damage(entry, 8 * spec.power, ctx, nil, 0)
-		task.delay(duration, function()
-			if ice.Parent then
-				ice:Destroy()
-			end
-			pcall(function()
-				if entry.root and entry.root.Parent then
-					entry.root.Anchored = false
+			local ice = Build.part({
+				parent = model,
+				name = &quot;Ijs&quot;,
+				size = Vector3.new(6, 8, 6),
+				position = entry.root.Position,
+				color = color,
+				material = Enum.Material.Ice,
+				anchored = true,
+				transparency = 0.3,
+				canCollide = false,
+			})
+			ice.CanQuery = false
+			Movement.freeze(entry.player, duration)
+			damage(entry, 6 * spec.power, ctx, nil, 0)
+			task.delay(duration, function()
+				if ice.Parent then
+					ice:Destroy()
 				end
 			end)
-		end)
 		end
 	end
 
@@ -15801,40 +16761,68 @@ function VERBS.plague(ctx, spec)
 	return true
 end
 
--- 13. gravity --------------------------------------------------------------
+-- 13. gravity: optillen en dan hard neerslaan -----------------------------
 function VERBS.gravity(ctx, spec)
 	local model = newModel(ctx, &quot;_gravity&quot;)
 	local position = originOf(ctx.player)
 	local color = Color3.fromRGB(180, 130, 255)
-	local radius = 34
+	local radius = 36
+	local liftTime = math.max(2.5, spec.duration * 0.65)
 
-	local floaters = {}
+	local victims = {}
 	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
 		if not safeZone(entry.character) then
-			floaters[#floaters + 1] = entry
-			pcall(function()
-				entry.humanoid.PlatformStand = true
-			end)
+			Movement.levitate(entry.player, liftTime + 0.2)
+			victims[#victims + 1] = entry
 		end
 	end
 
-	ringPulse(model, position + Vector3.new(0, 2, 0), color, radius * 2, 0.6)
-	loopFor(spec.duration, 0.1, function()
-		for _, entry in ipairs(floaters) do
+	-- zuil van zwaartekracht
+	local column = Build.part({
+		parent = model,
+		name = &quot;Zuil&quot;,
+		size = Vector3.new(radius, liftTime * 18, radius),
+		position = position + Vector3.new(0, liftTime * 9, 0),
+		color = color,
+		material = Enum.Material.ForceField,
+		transparency = 0.85,
+		anchored = true,
+		canCollide = false,
+	})
+	column.CanQuery = false
+	ringPulse(model, position, color, radius * 2, 0.7)
+
+	-- fase 1: omhoog zweven (met een beetje draai, geen rechte lift)
+	loopFor(liftTime, 0.1, function()
+		for _, entry in ipairs(victims) do
 			if entry.root and entry.root.Parent then
-				entry.root.AssemblyLinearVelocity = Vector3.new(0, 18, 0)
+				local drift = (entry.root.Position - position)
+				drift = Vector3.new(-drift.Z, 0, drift.X)
+				if drift.Magnitude &gt; 0.1 then
+					drift = drift.Unit * 6
+				end
+				entry.root.AssemblyLinearVelocity = drift + Vector3.new(0, 20, 0)
 			end
 		end
 	end)
 
-	task.delay(spec.duration, function()
-		for _, entry in ipairs(floaters) do
-			pcall(function()
-				if entry.humanoid and entry.humanoid.Parent then
-					entry.humanoid.PlatformStand = false
-				end
-			end)
+	-- fase 2: neerslaan
+	task.delay(liftTime, function()
+		for _, entry in ipairs(victims) do
+			if entry.player.Parent then
+				Movement.release(entry.player)
+			end
+			if entry.root and entry.root.Parent then
+				entry.root.AssemblyLinearVelocity = Vector3.new(0, -140, 0)
+			end
+			if entry.humanoid and entry.humanoid.Parent then
+				damage(entry, 28 * spec.power, ctx, nil, 0)
+			end
 		end
+		local ground = raycastDown(position)
+		flash(model, ground, color, Vector3.new(radius, 8, radius), 0.6)
+		ringPulse(model, ground, color, radius * 2.4, 0.8)
+		debris(model, ground, color, 14, 1.4)
 		if model.Parent then
 			model:Destroy()
 		end
@@ -15842,20 +16830,50 @@ function VERBS.gravity(ctx, spec)
 	return true
 end
 
--- 14. pull (void / blackhole) ----------------------------------------------
+-- 14. pull: blackhole / void / tornado — échte aantrekkingskracht ---------
+-- (eerder duwde dit je alleen maar omhoog; nu word je naar het gat gezogen,
+--  rondjes gedraaid, en je krijgt schade als je te dichtbij komt)
+local PULL_STYLE = {
+	blackhole = { color = Color3.fromRGB(150, 110, 255), lift = 4, inward = 1.0, swirl = 16, crush = 10, radius = 110 },
+	void = { color = Color3.fromRGB(120, 90, 230), lift = 3, inward = 0.9, swirl = 26, crush = 8, radius = 100 },
+	tornado = { color = Color3.fromRGB(160, 205, 255), lift = 38, inward = 0.5, swirl = 70, crush = 5, radius = 90 },
+	pull = { color = Color3.fromRGB(150, 120, 255), lift = 6, inward = 0.9, swirl = 20, crush = 7, radius = 90 },
+}
+
+--- NPC-modellen met een Humanoid (test-NPC&#x27;s) in de buurt.
+local function mobsNear(center, radius)
+	local out = {}
+	for _, child in ipairs(Workspace:GetChildren()) do
+		if child:IsA(&quot;Model&quot;) and child:GetAttribute(&quot;IsTestNpc&quot;) then
+			local humanoid = child:FindFirstChildOfClass(&quot;Humanoid&quot;)
+			local root = child.PrimaryPart or child:FindFirstChild(&quot;HumanoidRootPart&quot;)
+			if humanoid and root and humanoid.Health &gt; 0 then
+				local distance = (root.Position - center).Magnitude
+				if distance &lt;= radius then
+					out[#out + 1] = { model = child, humanoid = humanoid, root = root, distance = distance }
+				end
+			end
+		end
+	end
+	return out
+end
+
 function VERBS.pull(ctx, spec)
+	local style = PULL_STYLE[spec.param or &quot;&quot;] or PULL_STYLE.pull
 	local model = newModel(ctx, &quot;_pull&quot;)
 	local position, root = originOf(ctx.player)
 	local look = forwardOf(root)
-	local color = Color3.fromRGB(150, 120, 255)
-	local center = raycastDown(position + look * 26) + Vector3.new(0, 8, 0)
+	local color = style.color
+	local center = raycastDown(position + look * 26) + Vector3.new(0, 12, 0)
+	local radius = style.radius
 
+	-- de singulariteit
 	local hole = Build.part({
 		parent = model,
-		name = &quot;ZwartGat&quot;,
-		size = Vector3.new(12, 12, 12),
+		name = &quot;Kern&quot;,
+		size = Vector3.new(14, 14, 14),
 		position = center,
-		color = Color3.fromRGB(15, 10, 30),
+		color = Color3.fromRGB(12, 8, 26),
 		material = Enum.Material.Neon,
 		shape = Enum.PartType.Ball,
 		anchored = true,
@@ -15863,26 +16881,108 @@ function VERBS.pull(ctx, spec)
 	hole.CanQuery = false
 	hole.CanCollide = false
 	Build.particles(hole, {
-		rate = 150,
+		rate = 180,
 		color = ColorSequence.new(color),
-		sizeStart = 1.6,
+		sizeStart = 2,
 		glow = 1,
 	})
-	ringPulse(model, center, color, 60, 1)
 
-	loopFor(spec.duration, 0.1, function()
-		for _, entry in ipairs(targetsNear(center, 70, ctx.player, true)) do
-			local direction = center - entry.root.Position
-			local distance = math.max(direction.Magnitude, 1)
-			entry.root.AssemblyLinearVelocity = entry.root.AssemblyLinearVelocity
-				+ direction.Unit * (38 / distance) * 6
+	local light = Instance.new(&quot;PointLight&quot;)
+	light.Color = color
+	light.Range = 60
+	light.Brightness = 3
+	light.Parent = hole
+
+	-- ringen / slurf die meedraaien
+	local rings = {}
+	for i = 1, 3 do
+		local ring = Build.part({
+			parent = model,
+			name = &quot;Ring&quot; .. i,
+			size = Vector3.new(26 + i * 14, 1.2, 26 + i * 14),
+			position = center,
+			color = color,
+			material = Enum.Material.Neon,
+			shape = Enum.PartType.Cylinder,
+			transparency = 0.55,
+			anchored = true,
+			canCollide = false,
+		})
+		ring.CanQuery = false
+		ring.Orientation = Vector3.new(0, 0, 90)
+		rings[#rings + 1] = ring
+	end
+
+	local duration = spec.duration
+
+	-- de trek zelf
+	loopFor(duration, 0.08, function()
+		if not model.Parent then
+			return
+		end
+		-- ringen draaien
+		for index, ring in ipairs(rings) do
+			if ring.Parent then
+				ring.CFrame = CFrame.new(center)
+					* CFrame.Angles(0, os.clock() * (2 + index), 0)
+					* CFrame.Angles(0, 0, math.rad(90))
+			end
+		end
+
+		local function applyForce(rootPart)
+			local offset = center - rootPart.Position
+			local distance = math.max(offset.Magnitude, 2)
+			if distance &gt; radius then
+				return
+			end
+			local direction = offset.Unit
+			-- hoe dichterbij, hoe harder naar binnen
+			local strength = math.clamp(2600 / distance, 10, 160) * style.inward
+			local tangential = Vector3.new(-direction.Z, 0, direction.X) * style.swirl
+			local lift = style.lift * math.clamp(40 / distance, 0.25, 1)
+			rootPart.AssemblyLinearVelocity = direction * strength + tangential + Vector3.new(0, lift, 0)
+		end
+
+		for _, entry in ipairs(targetsNear(center, radius, ctx.player)) do
+			if not safeZone(entry.character) then
+				-- PlatformStand via Movement, zodat de watchdog het ook weer netjes
+				-- terugzet als het effect voorbij is.
+				Movement.levitate(entry.player, 0.6)
+				applyForce(entry.root)
+			end
+		end
+		for _, mob in ipairs(mobsNear(center, radius)) do
+			applyForce(mob.root)
 		end
 	end)
 
-	task.delay(spec.duration, function()
-		flash(model, center, color, Vector3.new(40, 40, 40), 0.6)
-		for _, entry in ipairs(targetsNear(center, 40, ctx.player)) do
-			damage(entry, 45 * spec.power, ctx, center - entry.root.Position, 60)
+	-- schade terwijl je in het gat hangt
+	loopFor(duration, 0.4, function()
+		for _, entry in ipairs(targetsNear(center, radius * 0.7, ctx.player)) do
+			local falloff = 1 - (entry.distance / (radius * 0.7)) * 0.5
+			damage(entry, style.crush * spec.power * falloff, ctx, center - entry.root.Position, 0)
+			flash(model, entry.root.Position, color, Vector3.new(4, 4, 4), 0.2)
+		end
+		for _, mob in ipairs(mobsNear(center, radius * 0.7)) do
+			mob.humanoid:TakeDamage(style.crush * spec.power)
+			flash(model, mob.root.Position, color, Vector3.new(4, 4, 4), 0.2)
+		end
+	end)
+
+	-- einde: implosie
+	task.delay(duration, function()
+		flash(model, center, color, Vector3.new(60, 60, 60), 0.7)
+		ringPulse(model, center, color, radius * 1.4, 0.9)
+		for _, entry in ipairs(targetsNear(center, radius * 0.5, ctx.player)) do
+			damage(entry, 55 * spec.power, ctx, center - entry.root.Position, 70)
+			pcall(function()
+				if entry.humanoid and entry.humanoid.Parent then
+					entry.humanoid.PlatformStand = false
+				end
+			end)
+		end
+		for _, mob in ipairs(mobsNear(center, radius * 0.5)) do
+			mob.humanoid:TakeDamage(55 * spec.power)
 		end
 		if model.Parent then
 			model:Destroy()
@@ -15897,14 +16997,11 @@ function VERBS.time(ctx, spec)
 	local position = originOf(ctx.player)
 	local color = Color3.fromRGB(255, 225, 90)
 
-	local slowies = {}
 	for _, entry in ipairs(targetsNear(position, 90, ctx.player)) do
 		if not safeZone(entry.character) then
-			slowies[#slowies + 1] = entry
-			entry.player:SetAttribute(&quot;Slowed&quot;, true)
-			pcall(function()
-				entry.humanoid.WalkSpeed = math.max(4, entry.humanoid.WalkSpeed * 0.35)
-			end)
+			-- SlowScale wordt door de client toegepast bovenop de normale
+			-- snelheid; de server zet hem na de duur vanzelf terug.
+			Movement.slow(entry.player, 0.3, spec.duration)
 		end
 	end
 
@@ -15925,13 +17022,10 @@ function VERBS.time(ctx, spec)
 	ringPulse(model, position, color, 80, 1)
 
 	task.delay(spec.duration, function()
-		for _, entry in ipairs(slowies) do
-			entry.player:SetAttribute(&quot;Slowed&quot;, nil)
-			pcall(function()
-				if entry.humanoid and entry.humanoid.Parent then
-					entry.humanoid.WalkSpeed = Config.Movement.walkSpeed
-				end
-			end)
+		for _, entry in ipairs(targetsNear(position, 120, ctx.player, true)) do
+			if entry.player.Parent then
+				Movement.refresh(entry.player)
+			end
 		end
 		if model.Parent then
 			model:Destroy()
@@ -16288,14 +17382,9 @@ function VERBS.soundwave(ctx, spec)
 	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
 		local direction = entry.root.Position - position
 		damage(entry, 12 * spec.power, ctx, direction, 55)
-		entry.humanoid.PlatformStand = true
-		task.delay(1.1, function()
-			pcall(function()
-				if entry.humanoid and entry.humanoid.Parent then
-					entry.humanoid.PlatformStand = false
-				end
-			end)
-		end)
+		if not safeZone(entry.character) then
+			Movement.levitate(entry.player, 1.1)
+		end
 	end
 
 	task.delay(2, function()
@@ -16484,16 +17573,10 @@ function VERBS.supernova(ctx, spec)
 
 	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
 		damage(entry, 85 * spec.power, ctx, entry.root.Position - position, 90)
-		entry.player:SetAttribute(&quot;Slowed&quot;, true)
-		entry.humanoid.PlatformStand = true
-		task.delay(4, function()
-			pcall(function()
-				if entry.humanoid and entry.humanoid.Parent then
-					entry.humanoid.PlatformStand = false
-				end
-			end)
-			entry.player:SetAttribute(&quot;Slowed&quot;, nil)
-		end)
+		if not safeZone(entry.character) then
+			Movement.slow(entry.player, 0.45, 4)
+			Movement.levitate(entry.player, 4)
+		end
 	end
 
 	task.delay(6, function()
@@ -16515,19 +17598,11 @@ function VERBS.dispel(ctx, spec)
 		for _, name in ipairs({ &quot;BuffSpeed&quot;, &quot;BuffDamage&quot;, &quot;BuffDefense&quot;, &quot;BuffRegen&quot;, &quot;BuffElement&quot; }) do
 			player:SetAttribute(name, nil)
 		end
-		player:SetAttribute(&quot;Slowed&quot;, nil)
 		player:SetAttribute(&quot;Poisoned&quot;, nil)
 		player:SetAttribute(&quot;Marked&quot;, nil)
-		pcall(function()
-			if entry.humanoid and entry.humanoid.Parent then
-				entry.humanoid.PlatformStand = false
-				entry.humanoid.WalkSpeed = Config.Movement.walkSpeed
-				entry.humanoid.JumpPower = 50
-			end
-			if entry.root and entry.root.Parent then
-				entry.root.Anchored = false
-			end
-		end)
+		-- alle status-effecten (bevriezen, zweven, vertraging) in één keer weg
+		Movement.release(player)
+		Movement.refresh(player)
 		-- hun visuele effecten opruimen
 		for _, effect in ipairs(ctx.folder:GetChildren()) do
 			if effect:GetAttribute(&quot;Owner&quot;) == player.Name then
@@ -16685,7 +17760,7 @@ return Verb
 </ProtectedString>
 					</Properties>
 				</Item>
-				<Item class="ModuleScript" referent="RBX0000001E">
+				<Item class="ModuleScript" referent="RBX00000020">
 					<Properties>
 						<string name="Name">weapon</string>
 						<ProtectedString name="Source">--[[
@@ -16787,11 +17862,11 @@ return Weapon
 				</Item>
 			</Item>
 		</Item>
-		<Item class="Folder" referent="RBX0000001F">
+		<Item class="Folder" referent="RBX00000021">
 			<Properties>
 				<string name="Name">World</string>
 			</Properties>
-			<Item class="ModuleScript" referent="RBX00000020">
+			<Item class="ModuleScript" referent="RBX00000022">
 				<Properties>
 					<string name="Name">ChunkStreamer</string>
 					<ProtectedString name="Source">--[[
@@ -17056,7 +18131,7 @@ return ChunkStreamer
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000021">
+			<Item class="ModuleScript" referent="RBX00000023">
 				<Properties>
 					<string name="Name">Decor</string>
 					<ProtectedString name="Source">--[[
@@ -17159,6 +18234,11 @@ function Decor.tree(parent, x, groundY, z, rnd, rnd2, biomeIndex)
 		Color3.fromRGB(86 + math.floor(rnd * 30), 60 + math.floor(rnd2 * 20), 40),
 		Enum.Material.Wood
 	)
+	-- een boom waar je tegenaan kan lopen / op kan klimmen
+	trunk.CanCollide = true
+	trunk.CanQuery = true
+	trunk.Massless = false
+
 	trunk:SetAttribute(&quot;Sway&quot;, true)
 	trunk:SetAttribute(&quot;SwayX&quot;, x)
 	trunk:SetAttribute(&quot;SwayY&quot;, groundY)
@@ -17344,7 +18424,7 @@ return Decor
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000022">
+			<Item class="ModuleScript" referent="RBX00000024">
 				<Properties>
 					<string name="Name">Noise</string>
 					<ProtectedString name="Source">--[[
@@ -17438,7 +18518,7 @@ return Noise
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000023">
+			<Item class="ModuleScript" referent="RBX00000025">
 				<Properties>
 					<string name="Name">SafeZone</string>
 					<ProtectedString name="Source">--[[
@@ -17559,7 +18639,7 @@ return SafeZone
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000024">
+			<Item class="ModuleScript" referent="RBX00000026">
 				<Properties>
 					<string name="Name">Seed</string>
 					<ProtectedString name="Source">--[[
@@ -17653,7 +18733,7 @@ return Seed
 </ProtectedString>
 				</Properties>
 			</Item>
-			<Item class="ModuleScript" referent="RBX00000025">
+			<Item class="ModuleScript" referent="RBX00000027">
 				<Properties>
 					<string name="Name">TerrainGenerator</string>
 					<ProtectedString name="Source">--[[
@@ -18374,6 +19454,94 @@ shopButton.MouseButton1Click:Connect(function()
 		TweenService:Create(shopButton, TweenInfo.new(0.3), { BackgroundTransparency = 0.16 }):Play()
 	end)
 end)
+
+-- === snelheidsmeter (alleen zichtbaar als je in een voertuig zit) ==========
+-- Frost-balkje rechtsonder met de echte snelheid van het voertuig, zodat je
+-- tijdens het rijden ziet hoe hard je gaat (geen losse &quot;classic speed GUI&quot;).
+local speedo = Instance.new(&quot;Frame&quot;)
+speedo.Name = &quot;Speedometer&quot;
+speedo.AnchorPoint = Vector2.new(1, 1)
+speedo.Position = UDim2.new(1, -16, 1, -16)
+speedo.Size = UDim2.fromOffset(150, 54)
+speedo.BackgroundColor3 = UI.frost
+speedo.BackgroundTransparency = 0.16
+speedo.BorderSizePixel = 0
+speedo.Visible = false
+speedo.Parent = gui
+
+local speedoCorner = Instance.new(&quot;UICorner&quot;)
+speedoCorner.CornerRadius = UDim.new(0, 14)
+speedoCorner.Parent = speedo
+
+local speedoStroke = Instance.new(&quot;UIStroke&quot;)
+speedoStroke.Color = UI.strokeWhite
+speedoStroke.Thickness = 2
+speedoStroke.Transparency = 0.1
+speedoStroke.Parent = speedo
+
+local speedoValue = Instance.new(&quot;TextLabel&quot;)
+speedoValue.Name = &quot;Value&quot;
+speedoValue.Position = UDim2.fromOffset(10, 6)
+speedoValue.Size = UDim2.fromOffset(130, 28)
+speedoValue.BackgroundTransparency = 1
+speedoValue.Font = UI.fontBold
+speedoValue.TextSize = 24
+speedoValue.TextColor3 = UI.ink
+speedoValue.TextXAlignment = Enum.TextXAlignment.Left
+speedoValue.Text = &quot;0&quot;
+speedoValue.Parent = speedo
+
+local speedoUnit = Instance.new(&quot;TextLabel&quot;)
+speedoUnit.Name = &quot;Unit&quot;
+speedoUnit.Position = UDim2.new(1, -44, 0, 14)
+speedoUnit.Size = UDim2.fromOffset(38, 14)
+speedoUnit.BackgroundTransparency = 1
+speedoUnit.Font = UI.fontBold
+speedoUnit.TextSize = 11
+speedoUnit.TextColor3 = UI.textDim
+speedoUnit.Text = &quot;km/h&quot;
+speedoUnit.Parent = speedo
+
+local speedoBarBack = Instance.new(&quot;Frame&quot;)
+speedoBarBack.Position = UDim2.fromOffset(10, 38)
+speedoBarBack.Size = UDim2.fromOffset(130, 8)
+speedoBarBack.BackgroundColor3 = Color3.fromRGB(210, 214, 224)
+speedoBarBack.BorderSizePixel = 0
+speedoBarBack.Parent = speedo
+
+local speedoBarCorner = Instance.new(&quot;UICorner&quot;)
+speedoBarCorner.CornerRadius = UDim.new(0, 4)
+speedoBarCorner.Parent = speedoBarBack
+
+local speedoFill = Instance.new(&quot;Frame&quot;)
+speedoFill.Name = &quot;Fill&quot;
+speedoFill.Size = UDim2.fromScale(0, 1)
+speedoFill.BackgroundColor3 = UI.chargeDot or Color3.fromRGB(150, 30, 40)
+speedoFill.BorderSizePixel = 0
+speedoFill.Parent = speedoBarBack
+
+local speedoFillCorner = Instance.new(&quot;UICorner&quot;)
+speedoFillCorner.CornerRadius = UDim.new(0, 4)
+speedoFillCorner.Parent = speedoFill
+
+RunService.Heartbeat:Connect(function()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass(&quot;Humanoid&quot;)
+	if not humanoid then
+		speedo.Visible = false
+		return
+	end
+	local seat = humanoid.SeatPart
+	if seat and seat:IsA(&quot;VehicleSeat&quot;) then
+		local assembly = seat.AssemblyLinearVelocity
+		local speed = math.floor(assembly.Magnitude * 3.2)
+		speedo.Visible = true
+		speedoValue.Text = tostring(speed)
+		speedoFill.Size = UDim2.fromScale(math.clamp(assembly.Magnitude / 120, 0, 1), 1)
+	else
+		speedo.Visible = false
+	end
+end)
 </ProtectedString>
 				</Properties>
 			</Item>
@@ -18416,7 +19584,7 @@ gui.Parent = playerGui
 local panel = Instance.new(&quot;Frame&quot;)
 panel.Name = &quot;Panel&quot;
 panel.AnchorPoint = Vector2.new(1, 0)
-panel.Position = UDim2.new(1, -16, 0, 16)
+panel.Position = UDim2.new(1, -16, 0, 130) -- onder de SHOP/NPC-knoppen
 panel.Size = UDim2.fromOffset(300, 190)
 panel.BackgroundColor3 = Color3.fromRGB(6, 18, 30)
 panel.BackgroundTransparency = 0.15
@@ -19043,7 +20211,7 @@ setProgress(0, &quot;verbinden met server…&quot;, 7)
 	  Shift               sprint (1.6x)
 	  C (ingedrukt)       prone: laag, kruipen door gaten
 	  Shift + C           slide
-	  Q (of 2x W)         dash: 20 studs vooruit, verdeeld over 3 seconden,
+	  Q (of 2x W)         dash: 40 studs vooruit, verdeeld over 2,2 seconden,
 	                      met trail + FOV-kick als &quot;animatie&quot;
 	  dash + Space        vault
 	  dash + A/D + Space  wallrun (verlengbaar met &quot;grip&quot;/&quot;robotarms&quot;)
@@ -19146,7 +20314,7 @@ local function buildTrail(hrp)
 	return trail
 end
 
---- Dash: 20 studs vooruit, gelijkmatig over 3 seconden (Config.Movement).
+--- Dash: 40 studs vooruit, gelijkmatig over 2,2 seconden (Config.Movement).
 local function dash()
 	local now = os.clock()
 	if now &lt; dashCooldownUntil then
@@ -19161,7 +20329,7 @@ local function dash()
 
 	dashCooldownUntil = now + (M.dashCooldown or 1.1)
 	dashStart = now
-	dashUntil = now + (M.dashGlideTime or 3)
+	dashUntil = now + (M.dashGlideTime or 2.2)
 	wasDashing = true
 	player:SetAttribute(&quot;Dashing&quot;, true)
 
@@ -19185,7 +20353,7 @@ local function dash()
 		end)
 	end
 
-	task.delay(M.dashGlideTime or 3, function()
+	task.delay(M.dashGlideTime or 2.2, function()
 		wasDashing = false
 		player:SetAttribute(&quot;Dashing&quot;, false)
 		if trail then
@@ -19266,17 +20434,40 @@ RunService.Heartbeat:Connect(function(dt)
 	if not (hum and character) then
 		return
 	end
+
+	-- Snelheid altijd actueel houden: sprint/prone/slide × BuffSpeed × SlowScale.
+	-- (Server-status-effecten zoals &quot;tijdvertraging&quot; komen binnen als attribuut,
+	--  dus de client hoeft nooit zelf iets te bevriezen.)
+	local modeMultiplier = 1
+	if mode == &quot;sprint&quot; then
+		modeMultiplier = M.sprintMultiplier
+	elseif mode == &quot;prone&quot; then
+		modeMultiplier = M.proneMultiplier
+	elseif mode == &quot;slide&quot; then
+		modeMultiplier = M.slideBoost
+	end
+	local targetSpeed = (M.walkSpeed or 18)
+		* modeMultiplier
+		* (player:GetAttribute(&quot;BuffSpeed&quot;) or 1)
+		* (player:GetAttribute(&quot;SlowScale&quot;) or 1)
+	targetSpeed = math.clamp(targetSpeed, 4, M.maxWalkSpeed or 90)
+	if player:GetAttribute(&quot;Frozen&quot;) or player:GetAttribute(&quot;Levitated&quot;) then
+		targetSpeed = 0
+	end
+	if math.abs(hum.WalkSpeed - targetSpeed) &gt; 0.15 then
+		hum.WalkSpeed = targetSpeed
+	end
 	local hrp = character:FindFirstChild(&quot;HumanoidRootPart&quot;)
 	if not hrp then
 		return
 	end
 
-	-- dash-glide: 20 studs in 3 s, snel beginnend en vloeiend afremmend
+	-- dash-glide: 40 studs in 2,2 s, snel beginnend en vloeiend afremmend
 	local now = os.clock()
 	if now &lt; dashUntil then
-		local total = M.dashGlideTime or 3
+		local total = M.dashGlideTime or 2.2
 		local progress = math.clamp((now - dashStart) / total, 0, 1)
-		local peakSpeed = 2 * (M.dashDistance or 20) / total
+		local peakSpeed = 2 * (M.dashDistance or 40) / total
 		local desired = peakSpeed * (1 - progress)
 
 		local current = hrp.AssemblyLinearVelocity

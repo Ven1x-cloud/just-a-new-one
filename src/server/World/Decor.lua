@@ -98,6 +98,11 @@ function Decor.tree(parent, x, groundY, z, rnd, rnd2, biomeIndex)
 		Color3.fromRGB(86 + math.floor(rnd * 30), 60 + math.floor(rnd2 * 20), 40),
 		Enum.Material.Wood
 	)
+	-- een boom waar je tegenaan kan lopen / op kan klimmen
+	trunk.CanCollide = true
+	trunk.CanQuery = true
+	trunk.Massless = false
+
 	trunk:SetAttribute("Sway", true)
 	trunk:SetAttribute("SwayX", x)
 	trunk:SetAttribute("SwayY", groundY)

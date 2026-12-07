@@ -27,6 +27,7 @@ local PlayerState = require(script.Parent.Systems.PlayerState)
 local Effects = require(script.Parent.Systems.Effects)
 local RealityBar = require(script.Parent.Systems.RealityBar)
 local Npc = require(script.Parent.Systems.Npc)
+local Movement = require(script.Parent.Systems.Movement)
 
 -- Voortgang naar het laadscherm. De client toont exact deze stappen.
 local BOOT_TOTAL = 7
@@ -215,6 +216,7 @@ PlayerState.startClock()
 -- === 6. effects + reality bar =============================================
 stage(6, "6/7 effect-handlers", function()
 	Effects.init()
+	Movement.init()
 	Npc.init()
 end)
 stage(7, "7/7 Reality Bar + woorden-database", function()

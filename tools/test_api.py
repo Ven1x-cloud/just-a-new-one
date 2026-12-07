@@ -55,8 +55,8 @@ for required in ("dashCooldown", "dashSpeed", "dashAirBoost"):
     if required not in config:
         failures.append(f"Config.lua mist '{required}'")
 
-# Dash = 20 studs in 3 seconden (glooiend, geen snap) en fly moet begrensd zijn.
-for required in ("dashDistance = 20", "dashGlideTime = 3", "flySpeed = 38", "flyAccel = 8"):
+# Dash = 40 studs in 2,2 seconden (glooiend, geen snap) en fly moet begrensd zijn.
+for required in ("dashDistance = 40", "dashGlideTime = 2.2", "flySpeed = 38", "flyAccel = 8"):
     if required not in config:
         failures.append(f"Config.lua mist '{required}' (dash/fly-tuning weg?)")
 for required in ("dashGlideTime", "dashUntil", "flySpeed", "flyAccel", "AssemblyLinearVelocity = current:Lerp"):
@@ -116,6 +116,7 @@ if 'terrainMode = "smooth"' not in config:
 verb_table = (SRC / "shared" / "VerbTable.lua").read_text(encoding="utf-8")
 verb_lua = (SRC / "server" / "Systems" / "effects" / "verb.lua").read_text(encoding="utf-8")
 effects = (SRC / "server" / "Systems" / "Effects.lua").read_text(encoding="utf-8")
+main = (SRC / "server" / "Main.server.lua").read_text(encoding="utf-8")
 for required in ("function VerbTable.classify", "local FAMILY", "local KEYWORDS", "local KIND_DEFAULT"):
     if required not in verb_table:
         failures.append(f"VerbTable.lua mist '{required}' (classificatie weg?)")
@@ -135,6 +136,76 @@ if "require(script.Parent.effects.verb)" not in effects:
     failures.append("Effects.init laadt verb.lua niet")
 if "word.duration or 0" in effects:
     failures.append("Effects.lua gebruikt duration 0: effecten verdwijnen dan na 1 seconde")
+if "DespawnAfter" not in effects:
+    failures.append("Effects.lua kent geen DespawnAfter (buggy/voertuig verdwijnt dan te snel)")
+
+# === voertuigen: echt rijden ===
+drive_path = SRC / "server" / "Systems" / "Drive.lua"
+if not drive_path.exists():
+    failures.append("src/server/Systems/Drive.lua ontbreekt (voertuigen rijden dan niet)")
+drive = drive_path.read_text(encoding="utf-8") if drive_path.exists() else ""
+for required in ("ThrottleFloat", "SteerFloat", "AssemblyLinearVelocity", "VectorForce", "AlignOrientation", "Drive.attach"):
+    if required not in drive:
+        failures.append(f"Drive.lua mist '{required}'")
+core = (SRC / "server" / "Systems" / "effects" / "core.lua").read_text(encoding="utf-8")
+vehicle = (SRC / "server" / "Systems" / "effects" / "vehicle.lua").read_text(encoding="utf-8")
+for name, text in (("core.lua (buggy)", core), ("vehicle.lua", vehicle)):
+    if "Drive.attach" not in text:
+        failures.append(f"{name} koppelt de besturing niet aan Drive.attach")
+    if "VehicleSeat" not in text:
+        failures.append(f"{name} heeft geen VehicleSeat")
+if "Bugy_" not in core or "Spoiler" not in core:
+    failures.append("buggy-model mist onderdelen (het was 'blok + blok + wielen')")
+
+# === NPC's: echte rig, zwaartekracht, achtervolgen, automatisch spawnen ===
+npc = (SRC / "server" / "Systems" / "Npc.lua").read_text(encoding="utf-8")
+for required in ("Motor6D", "HumanoidRootPart", "RigType", "npcAggroRange", "spawnAutomatic", "MoveTo", "TakeDamage"):
+    if required not in npc:
+        failures.append(f"Npc.lua mist '{required}'")
+if "CanCollide = false\n\troot" not in npc and "root.CanCollide = false" not in npc:
+    failures.append("NPC-root botst nog (zwaartekracht/lopen werkt dan niet)")
+npc_cfg = (SRC / "shared" / "Config.lua").read_text(encoding="utf-8")
+for required in ("autoSpawnNpcs = true", "autoSpawnInterval", "autoSpawnMax", "npcAggroRange", "npcChaseSpeed"):
+    if required not in npc_cfg:
+        failures.append(f"Config.Testing mist '{required}'")
+
+# === beweging: geen vastzittende spelers meer ===
+movement_path = SRC / "server" / "Systems" / "Movement.lua"
+if not movement_path.exists():
+    failures.append("src/server/Systems/Movement.lua ontbreekt (status-effecten kunnen blijven hangen)")
+movement = movement_path.read_text(encoding="utf-8") if movement_path.exists() else ""
+for required in ("Movement.freeze", "Movement.levitate", "Movement.slow", "Movement.release", "watchdog"):
+    if required not in movement:
+        failures.append(f"Movement.lua mist '{required}'")
+if "Movement.init()" not in main:
+    failures.append("Main.server.lua start de Movement-watchdog niet")
+for required in ("Movement.freeze", "Movement.levitate", "Movement.slow"):
+    if required not in verb_lua:
+        failures.append(f"verb.lua gebruikt '{required}' niet (statussen blijven dan hangen)")
+if "massless = true" not in verb_lua:
+    failures.append("buff-aura is niet massless: de speler wordt dan loodzwaar ('bevriezen')")
+
+# === blackhole: naar binnen trekken + schade ===
+if "2600 / distance" not in verb_lua:
+    failures.append("blackhole trekt niet naar het gat toe")
+if "style.crush" not in verb_lua:
+    failures.append("blackhole doet geen schade")
+if 'if core and core.handles and core.handles[word.slug]' not in effects:
+    failures.append("Effects.lua core-override ontbreekt")
+core_text = (SRC / "server" / "Systems" / "effects" / "core.lua").read_text(encoding="utf-8")
+if '[\"blackhole\"] = true' in core_text or '[\"tornado\"] = true' in core_text:
+    failures.append("blackhole/tornado gaan nog via de disaster-handler (die duwt alleen omhoog)")
+
+# === bomen: collision ===
+decor = (SRC / "server" / "World" / "Decor.lua").read_text(encoding="utf-8")
+if "trunk.CanCollide = true" not in decor:
+    failures.append("boomstammen hebben geen collision")
+
+# === snelheidsmeter in de HUD ===
+hud_text = (SRC / "client" / "Hud.client.lua").read_text(encoding="utf-8")
+for required in ("Speedometer", "SeatPart", "VehicleSeat"):
+    if required not in hud_text:
+        failures.append(f"Hud.client.lua mist '{required}' (snelheidsmeter)")
 
 if failures:
     print("API-fouten gevonden:")

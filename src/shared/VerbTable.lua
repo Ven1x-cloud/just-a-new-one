@@ -115,7 +115,7 @@ local FAMILY = {
 	["apoc alien"] = "strike",
 	["apoc magic"] = "beam:magic",
 	["apoc war"] = "strike",
-	["apoc void"] = "pull",
+	["apoc void"] = "pull:blackhole",
 	["apoc time"] = "time",
 	["apoc clone"] = "clone",
 	["apoc mutate"] = "mutate",
@@ -231,8 +231,10 @@ local FAMILY_ONE = {
 -- === 2. losse woorden: keyword -> verb ======================================
 -- Volgorde is belangrijk: specifieke woorden eerst.
 local KEYWORDS = {
-	{ "blackhole", "pull" }, { "black hole", "pull" }, { "void", "pull" }, { "singularity", "pull" },
-	{ "tornado", "pull" }, { "hurricane", "pull" }, { "cyclone", "pull" }, { "whirlpool", "pull" },
+	{ "blackhole", "pull:blackhole" }, { "black hole", "pull:blackhole" }, { "singularity", "pull:blackhole" },
+	{ "void", "pull:void" }, { "zeropoint", "pull:void" },
+	{ "tornado", "pull:tornado" }, { "hurricane", "pull:tornado" }, { "cyclone", "pull:tornado" },
+	{ "whirlpool", "pull:tornado" }, { "vortex", "pull:tornado" },
 	{ "gravity", "gravity" }, { "levitat", "gravity" }, { "antigrav", "gravity" }, { "zerog", "gravity" },
 	{ "supernova", "supernova" }, { "realityshatter", "supernova" }, { "apocalypse", "supernova" },
 	{ "earthquake", "quake" }, { "quake", "quake" }, { "seismic", "quake" }, { "tremor", "quake" },
@@ -321,7 +323,7 @@ local KEYWORDS = {
 	{ "pijl", "shoot" }, { "bom", "explode" }, { "granaat", "explode" },
 	{ "vuur", "weather:fire" }, { "vlam", "weather:fire" }, { "ijs", "freeze" }, { "vorst", "freeze" },
 	{ "sneeuw", "freeze" }, { "bliksem", "weather:lightning" }, { "donder", "weather:lightning" },
-	{ "windstoot", "soundwave" }, { "zandstorm", "weather:sand" },
+	{ "windstoot", "soundwave" }, { "wervelwind", "pull:tornado" }, { "zandstorm", "weather:sand" },
 	{ "vleugel", "flight" }, { "vlieg", "flight" }, { "vliegtuig", "aircraft" },
 	{ "helikopter", "aircraft" }, { "raket", "vehicle" }, { "auto", "vehicle" }, { "boot", "vehicle" },
 	{ "schip", "vehicle" }, { "trein", "vehicle" }, { "tank", "vehicle" }, { "fiets", "vehicle" },

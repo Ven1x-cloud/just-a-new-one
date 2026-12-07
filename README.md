@@ -33,6 +33,10 @@ Stage 2/3: het systeem werkt, de content is compleet, de art is nog placeholder.
 | Reality Bar in "frost"-stijl: witte bel, zwarte letters, rode stippen + timer | ✅ |
 | Geen woordsuggesties meer tijdens typen (zelf bedenken) | ✅ |
 | Verb-engine: élk woord doet echt iets (96% een eigen actie) | ✅ |
+| Voertuigen die echt rijden (buggy met rolkooi, wielen, koplampen + snelheidsmeter) | ✅ |
+| NPC's met zwaartekracht, achtervolging, aanvallen en automatische spawn | ✅ |
+| Blackhole/void/tornado zuigen écht naar binnen en doen schade | ✅ |
+| Bomen met collision (stammen) | ✅ |
 | Winkelknop rechtsboven (inhoud volgt) | ✅ |
 | 3D-gras dat waait, unieke bomen, stuivend zand | ✅ |
 | Combat-hitreg, shop, 3D-assets | ⏳ stage 3 |
@@ -46,14 +50,46 @@ Stage 2/3: het systeem werkt, de content is compleet, de art is nog placeholder.
 | Sprint | **Shift** (ingedrukt houden) |
 | Liggen / kruipen | **C** |
 | Slide | **Shift + C** |
-| **Dash** | **Q** (of dubbel **W**) — 20 studs in 3 s, met trail; ook in de lucht en met "fly" |
+| **Dash** | **Q** (of dubbel **W**) — 40 studs in 2,2 s, met trail; ook in de lucht en met "fly" |
 | Vault | dash + **Space** |
 | Wallrun | dash + **A/D** + **Space** |
 
-De dash stel je in met `Config.Movement.dashDistance` (20 studs),
-`dashGlideTime` (3 s) en `dashCooldown` (1.1 s): je glijdt gelijkmatig vooruit
+De dash stel je in met `Config.Movement.dashDistance` (40 studs),
+`dashGlideTime` (2,2 s) en `dashCooldown` (1,15 s): je glijdt gelijkmatig vooruit
 in plaats van te "snappen". Vliegen gebruikt `flySpeed` (38) en `flyAccel` (8),
 zodat je niet meer automatisch naar voren schiet.
+
+## Voertuigen, NPC's en beweging
+
+**Rijden.** `src/server/Systems/Drive.lua` leest `ThrottleFloat`/`SteerFloat` van
+de `VehicleSeat` en zet elke frame de snelheid + draaisnelheid van het
+voertuig. De auto rust op zijn wielen (die dus ook echt onderdelen zijn), kiept
+zichzelf terug als hij op zijn kop ligt, remt af als je uitstapt en stopt
+zichzelf na een tijdje. De buggy (`«bugy»`) heeft een open frame, rolkooi,
+dikkere achterwielen, spoiler, koplampen en een kentekenplaat — en je stapt er
+automatisch in. Rechtsonder verschijnt een **snelheidsmeter** zodra je in een
+voertuig zit (km/h + balkje).
+
+**NPC's.** `src/server/Systems/Npc.lua` bouwt een echte R6-rig met
+`Motor6D`-gewrichten, dus zwaartekracht, lopen en springen werken. Een NPC ziet
+je vanaf `Config.Testing.npcAggroRange` (400 studs), rent sneller als je ver
+weg bent, springt over obstakels, slaat binnen `npcAttackRange` met
+`npcDamage`, en cast soms een van zijn woorden. Met
+`Config.Testing.autoSpawnNpcs = true` spawnen ze automatisch rond spelers
+(elke `autoSpawnInterval` seconden, max `autoSpawnMax`).
+
+**Beweging.** `src/server/Systems/Movement.lua` is de enige plek die
+status-effecten zet: `Frozen` (bevriezen), `Levitated` (zwaartekracht/
+blackhole) en `SlowScale` (tijdvertraging). Een watchdog zet elke halve seconde
+alles terug wat niet bij een actief effect hoort, ook na een dood — een speler
+kan dus nooit meer "random" vast komen te zitten. De buff-aura is nu
+`Massless`, want een zware bol aan je karakter maakte je loodzwaar (dat voelde
+als bevriezen).
+
+**Blackhole.** `apoc-void-*`, `blackhole`, `tornado` e.d. gebruiken de
+`pull`-verb: een echte aantrekkingskracht die omgekeerd evenredig met de
+afstand is (dus harder dichtbij), met een draaiende vortex, tilkracht, schade
+over tijd en een implosie aan het eind. NPC's worden ook meegesleurd.
 
 ## Wat doet een woord nu echt?
 
@@ -104,6 +140,8 @@ In `Config.Testing` staat het testgereedschap:
 | `spawnNpcButton = true` | knop **NPC +** rechtsboven: spawnt een NPC met 3 random woorden |
 | `maxNpcs`, `npcLifetime` | hoeveel NPC's tegelijk / hoe lang ze blijven |
 | `npcDamage`, `npcAttackRange`, `npcAttackCooldown`, `npcHealth` | gevechtsgedrag |
+| `npcAggroRange`, `npcWalkSpeed`, `npcChaseSpeed` | wanneer een NPC je ziet en hoe snel hij jaagt |
+| `autoSpawnNpcs`, `autoSpawnInterval`, `autoSpawnMax` | automatisch NPC's laten spawnen rond spelers |
 
 De wereld is echt Roblox **Terrain** (`Config.World.terrainMode = "smooth"`):
 glooiende heuvels, water in de oceaan-biome. Zet je hem op `"parts"`, dan

@@ -2,8 +2,8 @@
   "name": "reality-10001",
   "version": "1.0.0",
   "generated": "tools/gen_manifest.py",
-  "fileCount": 36,
-  "totalLines": 19719,
+  "fileCount": 38,
+  "totalLines": 20900,
   "files": [
     {
       "path": "src/client/Boot.client.lua",
@@ -13,15 +13,15 @@
     },
     {
       "path": "src/client/Hud.client.lua",
-      "bytes": 9657,
-      "lines": 305,
-      "sha1": "b8a846122ded"
+      "bytes": 12610,
+      "lines": 393,
+      "sha1": "9d493d51f8ac"
     },
     {
       "path": "src/client/Iq.client.lua",
-      "bytes": 7414,
+      "bytes": 7444,
       "lines": 249,
-      "sha1": "adba1d521442"
+      "sha1": "26e3895c7922"
     },
     {
       "path": "src/client/LoadingScreen.client.lua",
@@ -31,9 +31,9 @@
     },
     {
       "path": "src/client/Parkour.client.lua",
-      "bytes": 8134,
-      "lines": 283,
-      "sha1": "c714da407ab9"
+      "bytes": 8985,
+      "lines": 306,
+      "sha1": "064781298e78"
     },
     {
       "path": "src/client/RealityBar.client.lua",
@@ -49,21 +49,33 @@
     },
     {
       "path": "src/server/Main.server.lua",
-      "bytes": 7982,
-      "lines": 261,
-      "sha1": "546be73ae345"
+      "bytes": 8056,
+      "lines": 263,
+      "sha1": "fe41ff68cb48"
+    },
+    {
+      "path": "src/server/Systems/Drive.lua",
+      "bytes": 6934,
+      "lines": 244,
+      "sha1": "560f6f1e9cd0"
     },
     {
       "path": "src/server/Systems/Effects.lua",
-      "bytes": 5941,
-      "lines": 195,
-      "sha1": "cde6193d6ce4"
+      "bytes": 6151,
+      "lines": 202,
+      "sha1": "5570f34f4ebb"
+    },
+    {
+      "path": "src/server/Systems/Movement.lua",
+      "bytes": 7105,
+      "lines": 248,
+      "sha1": "9eb20a8d0873"
     },
     {
       "path": "src/server/Systems/Npc.lua",
-      "bytes": 8981,
-      "lines": 304,
-      "sha1": "ecfa42fd0c67"
+      "bytes": 15534,
+      "lines": 506,
+      "sha1": "af982e9cae30"
     },
     {
       "path": "src/server/Systems/PlayerState.lua",
@@ -91,9 +103,9 @@
     },
     {
       "path": "src/server/Systems/effects/core.lua",
-      "bytes": 10896,
-      "lines": 352,
-      "sha1": "8e2fc353ac14"
+      "bytes": 15720,
+      "lines": 481,
+      "sha1": "02ca2a8f7a9a"
     },
     {
       "path": "src/server/Systems/effects/device.lua",
@@ -121,15 +133,15 @@
     },
     {
       "path": "src/server/Systems/effects/vehicle.lua",
-      "bytes": 4675,
-      "lines": 136,
-      "sha1": "e99e9ef9cd0a"
+      "bytes": 7273,
+      "lines": 226,
+      "sha1": "8c622dcb1d66"
     },
     {
       "path": "src/server/Systems/effects/verb.lua",
-      "bytes": 55017,
-      "lines": 1897,
-      "sha1": "00128491332b"
+      "bytes": 59262,
+      "lines": 2009,
+      "sha1": "5fbaa7cf9435"
     },
     {
       "path": "src/server/Systems/effects/weapon.lua",
@@ -145,9 +157,9 @@
     },
     {
       "path": "src/server/World/Decor.lua",
-      "bytes": 9194,
-      "lines": 283,
-      "sha1": "fcbddc651e1d"
+      "bytes": 9324,
+      "lines": 288,
+      "sha1": "8c082f93a49d"
     },
     {
       "path": "src/server/World/Noise.lua",
@@ -181,9 +193,9 @@
     },
     {
       "path": "src/shared/Config.lua",
-      "bytes": 7777,
-      "lines": 194,
-      "sha1": "050da463cd1e"
+      "bytes": 9001,
+      "lines": 223,
+      "sha1": "6f0af9fc9e06"
     },
     {
       "path": "src/shared/Fuzzy.lua",
@@ -205,9 +217,9 @@
     },
     {
       "path": "src/shared/VerbTable.lua",
-      "bytes": 28121,
-      "lines": 607,
-      "sha1": "ddb5c6097f50"
+      "bytes": 28294,
+      "lines": 609,
+      "sha1": "24ed99fa718a"
     },
     {
       "path": "src/shared/WordDatabase.lua",

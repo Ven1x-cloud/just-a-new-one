@@ -52,13 +52,39 @@ Config.World = {
 Config.Testing = {
 	unlockAllWords = true, -- ieder woord werkt, ongeacht Word Level
 	spawnNpcButton = true, -- knop "NPC" in de HUD
-	maxNpcs = 3,
+	maxNpcs = 6,
 	npcHealth = 120,
 	npcDamage = 8,
-	npcAttackRange = 9,
+	npcAttackRange = 10,
 	npcAttackCooldown = 1.2,
-	npcLifetime = 240, -- seconden; daarna ruimt de server hem op
+	npcLifetime = 300, -- seconden; daarna ruimt de server hem op
 	npcWords = 3, -- aantal random woorden dat een NPC kent
+	npcAggroRange = 400, -- vanaf hier ziet een NPC je en komt hij op je af
+	npcWalkSpeed = 19,
+	npcChaseSpeed = 26,
+	npcJump = true,
+
+	-- Automatisch NPC's blijven spawnen rond spelers (testen zonder knop)
+	autoSpawnNpcs = true,
+	autoSpawnInterval = 15, -- seconden tussen twee spawns
+	autoSpawnMax = 5, -- nooit meer dan dit aantal automatische NPC's
+	autoSpawnMinDistance = 70, -- niet meteen bovenop de speler
+	autoSpawnMaxDistance = 220,
+}
+
+-- === Voertuigen =============================================================
+-- De server bestuurt voertuigen met echte physics (zie Systems/Drive.lua).
+Config.Vehicle = {
+	maxSpeed = 90, -- studs/s bij vol gas
+	reverseSpeed = 35,
+	accel = 7, -- hoe snel je op snelheid bent (hoger = sneller)
+	brake = 10, -- afremmen zonder gas
+	turnRate = 2.6, -- draaisnelheid (rad/s bij volle stuuruitslag)
+	grip = 14, -- zijwaartse grip (hoger = minder glijden)
+	stopAfterSeconds = 6, -- auto stopt vanzelf als er niemand in zit
+	buggyMaxSpeed = 70,
+	buggyAccel = 12,
+	buggyTurnRate = 3.4,
 }
 
 -- === Laadscherm =============================================================
@@ -143,12 +169,15 @@ Config.Movement = {
 	airSpeedMultiplier = 3, -- "fly"
 	jumpBonus = 2, -- "fly"
 	dashJumpMultiplier = 6, -- "fly" jump-dash
-	dashCooldown = 1.1, -- seconden tussen twee dashes (Q of dubbel-W)
+	dashCooldown = 1.15, -- seconden tussen twee dashes (Q of dubbel-W)
 	dashSpeed = 1.45, -- (oud) snelheidsfactor, nu vervangen door afstand/tijd
 	dashAirBoost = 1.8, -- extra boost in de lucht / met "fly"
 	dashDuration = 0.4, -- (oud) korte burst
-	dashDistance = 20, -- studs die een dash je vooruit brengt
-	dashGlideTime = 3, -- seconden waarin die 20 studs verdeeld worden (glooiend)
+	-- Status-effecten (bevriezen, zweven, vertragen) en hun bewaking
+	maxWalkSpeed = 90, -- harde bovengrens, ook met buffs
+	statusWatchdog = 0.5, -- seconden tussen twee controles op "vast" zitten
+	dashDistance = 40, -- studs die een dash je vooruit brengt
+	dashGlideTime = 2.2, -- seconden waarin die 40 studs verdeeld worden (glooiend)
 	flySpeed = 38, -- topsnelheid met "fly" (was: oneindig versnellen)
 	flyAccel = 8, -- hoe snel je die snelheid haalt
 	wallRunGripBonus = 1.35, -- "grip" / "robotarms"

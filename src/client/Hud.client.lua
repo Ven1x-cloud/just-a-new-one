@@ -302,3 +302,91 @@ shopButton.MouseButton1Click:Connect(function()
 		TweenService:Create(shopButton, TweenInfo.new(0.3), { BackgroundTransparency = 0.16 }):Play()
 	end)
 end)
+
+-- === snelheidsmeter (alleen zichtbaar als je in een voertuig zit) ==========
+-- Frost-balkje rechtsonder met de echte snelheid van het voertuig, zodat je
+-- tijdens het rijden ziet hoe hard je gaat (geen losse "classic speed GUI").
+local speedo = Instance.new("Frame")
+speedo.Name = "Speedometer"
+speedo.AnchorPoint = Vector2.new(1, 1)
+speedo.Position = UDim2.new(1, -16, 1, -16)
+speedo.Size = UDim2.fromOffset(150, 54)
+speedo.BackgroundColor3 = UI.frost
+speedo.BackgroundTransparency = 0.16
+speedo.BorderSizePixel = 0
+speedo.Visible = false
+speedo.Parent = gui
+
+local speedoCorner = Instance.new("UICorner")
+speedoCorner.CornerRadius = UDim.new(0, 14)
+speedoCorner.Parent = speedo
+
+local speedoStroke = Instance.new("UIStroke")
+speedoStroke.Color = UI.strokeWhite
+speedoStroke.Thickness = 2
+speedoStroke.Transparency = 0.1
+speedoStroke.Parent = speedo
+
+local speedoValue = Instance.new("TextLabel")
+speedoValue.Name = "Value"
+speedoValue.Position = UDim2.fromOffset(10, 6)
+speedoValue.Size = UDim2.fromOffset(130, 28)
+speedoValue.BackgroundTransparency = 1
+speedoValue.Font = UI.fontBold
+speedoValue.TextSize = 24
+speedoValue.TextColor3 = UI.ink
+speedoValue.TextXAlignment = Enum.TextXAlignment.Left
+speedoValue.Text = "0"
+speedoValue.Parent = speedo
+
+local speedoUnit = Instance.new("TextLabel")
+speedoUnit.Name = "Unit"
+speedoUnit.Position = UDim2.new(1, -44, 0, 14)
+speedoUnit.Size = UDim2.fromOffset(38, 14)
+speedoUnit.BackgroundTransparency = 1
+speedoUnit.Font = UI.fontBold
+speedoUnit.TextSize = 11
+speedoUnit.TextColor3 = UI.textDim
+speedoUnit.Text = "km/h"
+speedoUnit.Parent = speedo
+
+local speedoBarBack = Instance.new("Frame")
+speedoBarBack.Position = UDim2.fromOffset(10, 38)
+speedoBarBack.Size = UDim2.fromOffset(130, 8)
+speedoBarBack.BackgroundColor3 = Color3.fromRGB(210, 214, 224)
+speedoBarBack.BorderSizePixel = 0
+speedoBarBack.Parent = speedo
+
+local speedoBarCorner = Instance.new("UICorner")
+speedoBarCorner.CornerRadius = UDim.new(0, 4)
+speedoBarCorner.Parent = speedoBarBack
+
+local speedoFill = Instance.new("Frame")
+speedoFill.Name = "Fill"
+speedoFill.Size = UDim2.fromScale(0, 1)
+speedoFill.BackgroundColor3 = UI.chargeDot or Color3.fromRGB(150, 30, 40)
+speedoFill.BorderSizePixel = 0
+speedoFill.Parent = speedoBarBack
+
+local speedoFillCorner = Instance.new("UICorner")
+speedoFillCorner.CornerRadius = UDim.new(0, 4)
+speedoFillCorner.Parent = speedoFill
+
+RunService.Heartbeat:Connect(function()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		speedo.Visible = false
+		return
+	end
+	local seat = humanoid.SeatPart
+	if seat and seat:IsA("VehicleSeat") then
+		local assembly = seat.AssemblyLinearVelocity
+		local speed = math.floor(assembly.Magnitude * 3.2)
+		speedo.Visible = true
+		speedoValue.Text = tostring(speed)
+		speedoFill.Size = UDim2.fromScale(math.clamp(assembly.Magnitude / 120, 0, 1), 1)
+	else
+		speedo.Visible = false
+	end
+end)

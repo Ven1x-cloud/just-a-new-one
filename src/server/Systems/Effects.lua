@@ -137,6 +137,13 @@ function Effects.play(player, word, ctx)
 		duration = verbSpec and verbSpec.duration or 20
 	end
 	local model = typeof(result) == "Instance" and result or nil
+	-- Een handler mag zelf een langere levensduur opgeven (bv. de buggy).
+	if model then
+		local custom = model:GetAttribute("DespawnAfter")
+		if custom and custom > duration then
+			duration = custom
+		end
+	end
 
 	if model then
 		model:SetAttribute("EndsAt", workspace:GetServerTimeNow() + duration)

@@ -53,6 +53,7 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | `HudGui.LevelPanel` | `Frame` | idem | Word Level + xp-balk |
 | `HudGui.WorldPanel` | `Frame` | idem | `Sector 3,-2 · lokaal …` |
 | `HudGui.NpcButton` | `TextButton` | idem | Testknop "NPC +": spawnt een NPC (zie `Npc.lua`) |
+| `HudGui.Speedometer` | `Frame` + `Value`/`Unit`/`Fill` | idem | Snelheid in km/h zodra je in een `VehicleSeat` zit |
 | `HudGui.Buffs` | `Frame` | idem | Buff-chips per element |
 | `IqGui` | `ScreenGui` | `src/client/Iq.client.lua` | Blauwe hack-overlay |
 | `IqGui.Panel` | `Frame` | idem | Tactische info |
@@ -87,6 +88,7 @@ Total Freeze werkt: elk deel is een Instance met Attributes.
 | `Workspace.Chunks.Chunk_x_z.ZandWind` | `Part` + `ParticleEmitter` | idem | Stuivend zand/stof |
 | `Lighting.Atmosphere` | `Atmosphere` | `src/server/Main.server.lua` | Lucht, haze, diepte |
 | `Lighting.RealityBloom` / `RealityGrade` | `BloomEffect` / `ColorCorrectionEffect` | idem | Gloed + filmische kleur |
+| `Workspace.TestNPC_<n>` | `Model` (R6-rig) | `src/server/Systems/Npc.lua` | Test-NPC met Motor6D-gewrichten, woorden boven zijn hoofd |
 | `Workspace.Effects` | `Folder` | `src/server/Systems/Effects.lua` | Alle actieve effecten |
 | `Workspace.Effects.<slug>_<speler>` | `Model` | `src/server/Systems/effects/verb.lua` | Eén actief woord (verb-model: vlammen, ijs, klonen, buit, …) |
 
@@ -143,6 +145,9 @@ De server is de baas; de client leest alleen. Deze attributen zijn de "API":
 | `Terrain`, `Height` | Tile-part (parts-modus) | terrein-data |
 | `TerrainMode`, `Biome` | Chunk-model | `smooth` of `parts` + biome van de chunk |
 | `Verb`, `WordSlug`, `Owner` | Effect-model | welk werkwoord dit woord deed (voor de "iq"-HUD) |
+| `DespawnAfter` | Effect-/voertuigmodel | hoe lang dit model mag blijven (buggy: 40 min) |
+| `Frozen`, `Levitated`, `SlowScale`, `Slowed` | Player | status-effecten (zie `src/server/Systems/Movement.lua`) |
+| `IsTestNpc`, `WheelRadius` | NPC-model / wiel | herkenning voor AI en sleep-effecten |
 | `IsTestNpc` | NPC-model | herkenbare test-NPC (`src/server/Systems/Npc.lua`) |
 
 ---
@@ -199,7 +204,21 @@ Huidige score: **98,7%** van de gesimuleerde typefouten wordt correct herkend,
 - parkour (sprint, prone, slide, roll, vault, wallrun)
 - `"iq"`-overlay met tags, trail en X-Ray
 
-**Verb-engine (deze commit):**
+**Voertuigen, NPC's en beweging (deze commit):**
+- `src/server/Systems/Drive.lua` — arcade-besturing op `ThrottleFloat`/`SteerFloat`
+  met grip, zelfrechtdraaien en automatisch stoppen; de buggy is herbouwd
+  (open frame, rolkooi, dikke achterwielen, spoiler, koplampen, kenteken) en
+  voertuigen hebben nu een cabine, ruit en lampen
+- `src/server/Systems/Npc.lua` — echte R6-rig met `Motor6D`, zwaartekracht,
+  achtervolgen vanaf 400 studs, slaan binnen `npcAttackRange`, automatische spawn
+- `src/server/Systems/Movement.lua` — alle status-effecten op één plek plus een
+  watchdog die vastzittende spelers altijd bevrijdt
+- buff-aura is `Massless` (fix voor "ik bevries bij speed")
+- blackhole/void/tornado: `pull` trekt nu echt naar binnen, met schade en
+  implosie (de disaster-handler duwde alleen omhoog en is losgekoppeld)
+- bomen hebben collision; de HUD heeft een snelheidsmeter voor voertuigen
+
+**Verb-engine:**
 - `src/shared/VerbTable.lua` — 35 werkwoorden; familie- en trefwoordregels kiezen
   per woord wat het doet (testbaar buiten Roblox met `tools/test_verbs.py`)
 - `src/server/Systems/effects/verb.lua` — de uitvoerders: schade, knockback,
@@ -216,7 +235,7 @@ Huidige score: **98,7%** van de gesimuleerde typefouten wordt correct herkend,
   slaan met `npcDamage`/`npcAttackCooldown`, casten soms een woord, ruimen op
   na `npcLifetime` (max `maxNpcs`)
 - `Config.Testing.unlockAllWords`: Word Level blokkeert niets meer tijdens testen
-- dash = 20 studs in 3 s (`dashDistance`/`dashGlideTime`) met trail + FOV-kick
+- dash = 40 studs in 2,2 s (`dashDistance`/`dashGlideTime`) met trail + FOV-kick
 - fly gefixt: snelheid loopt naar `flySpeed` met `flyAccel`, geen automatische
   versnelling meer
 - wereld = echte Roblox Terrain (`terrainMode = "smooth"`), `parts` blijft als

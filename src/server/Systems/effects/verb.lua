@@ -21,6 +21,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.shared.Config)
 local Build = require(ReplicatedStorage.shared.Build)
 local Effects = require(script.Parent.Parent.Effects)
+local Movement = require(script.Parent.Parent.Movement)
 
 local Verb = {}
 
@@ -230,17 +231,20 @@ local function auraOn(ctx, color, rate, duration, size)
 	if not root then
 		return nil
 	end
+	local auraSize = math.min(size or 6, 7)
 	local aura = Build.part({
 		parent = ctx.player.Character,
 		name = "VerbAura",
-		size = Vector3.new(size or 7, size or 7, size or 7),
+		size = Vector3.new(auraSize, auraSize, auraSize),
 		cframe = root.CFrame,
 		color = color,
 		material = Enum.Material.Neon,
 		shape = Enum.PartType.Ball,
-		transparency = 0.85,
+		transparency = 0.88,
 		anchored = false,
 		canCollide = false,
+		canTouch = false,
+		massless = true, -- essentieel: anders wordt je karakter loodzwaar
 	})
 	aura.CanQuery = false
 	local weld = Instance.new("WeldConstraint")
@@ -918,7 +922,7 @@ function VERBS.clone(ctx, spec)
 	return true
 end
 
--- 11. freeze ---------------------------------------------------------------
+-- 11. freeze: vijanden vast in ijs ----------------------------------------
 function VERBS.freeze(ctx, spec)
 	local model = newModel(ctx, "_freeze")
 	local position = originOf(ctx.player)
@@ -928,32 +932,25 @@ function VERBS.freeze(ctx, spec)
 
 	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
 		if not safeZone(entry.character) then
-		local ice = Build.part({
-			parent = model,
-			name = "Ijs",
-			size = Vector3.new(6, 8, 6),
-			position = entry.root.Position,
-			color = color,
-			material = Enum.Material.Ice,
-			anchored = true,
-			transparency = 0.25,
-			canCollide = true,
-		})
-		ice.CanQuery = false
-		pcall(function()
-			entry.root.Anchored = true
-		end)
-		damage(entry, 8 * spec.power, ctx, nil, 0)
-		task.delay(duration, function()
-			if ice.Parent then
-				ice:Destroy()
-			end
-			pcall(function()
-				if entry.root and entry.root.Parent then
-					entry.root.Anchored = false
+			local ice = Build.part({
+				parent = model,
+				name = "Ijs",
+				size = Vector3.new(6, 8, 6),
+				position = entry.root.Position,
+				color = color,
+				material = Enum.Material.Ice,
+				anchored = true,
+				transparency = 0.3,
+				canCollide = false,
+			})
+			ice.CanQuery = false
+			Movement.freeze(entry.player, duration)
+			damage(entry, 6 * spec.power, ctx, nil, 0)
+			task.delay(duration, function()
+				if ice.Parent then
+					ice:Destroy()
 				end
 			end)
-		end)
 		end
 	end
 
@@ -1013,40 +1010,68 @@ function VERBS.plague(ctx, spec)
 	return true
 end
 
--- 13. gravity --------------------------------------------------------------
+-- 13. gravity: optillen en dan hard neerslaan -----------------------------
 function VERBS.gravity(ctx, spec)
 	local model = newModel(ctx, "_gravity")
 	local position = originOf(ctx.player)
 	local color = Color3.fromRGB(180, 130, 255)
-	local radius = 34
+	local radius = 36
+	local liftTime = math.max(2.5, spec.duration * 0.65)
 
-	local floaters = {}
+	local victims = {}
 	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
 		if not safeZone(entry.character) then
-			floaters[#floaters + 1] = entry
-			pcall(function()
-				entry.humanoid.PlatformStand = true
-			end)
+			Movement.levitate(entry.player, liftTime + 0.2)
+			victims[#victims + 1] = entry
 		end
 	end
 
-	ringPulse(model, position + Vector3.new(0, 2, 0), color, radius * 2, 0.6)
-	loopFor(spec.duration, 0.1, function()
-		for _, entry in ipairs(floaters) do
+	-- zuil van zwaartekracht
+	local column = Build.part({
+		parent = model,
+		name = "Zuil",
+		size = Vector3.new(radius, liftTime * 18, radius),
+		position = position + Vector3.new(0, liftTime * 9, 0),
+		color = color,
+		material = Enum.Material.ForceField,
+		transparency = 0.85,
+		anchored = true,
+		canCollide = false,
+	})
+	column.CanQuery = false
+	ringPulse(model, position, color, radius * 2, 0.7)
+
+	-- fase 1: omhoog zweven (met een beetje draai, geen rechte lift)
+	loopFor(liftTime, 0.1, function()
+		for _, entry in ipairs(victims) do
 			if entry.root and entry.root.Parent then
-				entry.root.AssemblyLinearVelocity = Vector3.new(0, 18, 0)
+				local drift = (entry.root.Position - position)
+				drift = Vector3.new(-drift.Z, 0, drift.X)
+				if drift.Magnitude > 0.1 then
+					drift = drift.Unit * 6
+				end
+				entry.root.AssemblyLinearVelocity = drift + Vector3.new(0, 20, 0)
 			end
 		end
 	end)
 
-	task.delay(spec.duration, function()
-		for _, entry in ipairs(floaters) do
-			pcall(function()
-				if entry.humanoid and entry.humanoid.Parent then
-					entry.humanoid.PlatformStand = false
-				end
-			end)
+	-- fase 2: neerslaan
+	task.delay(liftTime, function()
+		for _, entry in ipairs(victims) do
+			if entry.player.Parent then
+				Movement.release(entry.player)
+			end
+			if entry.root and entry.root.Parent then
+				entry.root.AssemblyLinearVelocity = Vector3.new(0, -140, 0)
+			end
+			if entry.humanoid and entry.humanoid.Parent then
+				damage(entry, 28 * spec.power, ctx, nil, 0)
+			end
 		end
+		local ground = raycastDown(position)
+		flash(model, ground, color, Vector3.new(radius, 8, radius), 0.6)
+		ringPulse(model, ground, color, radius * 2.4, 0.8)
+		debris(model, ground, color, 14, 1.4)
 		if model.Parent then
 			model:Destroy()
 		end
@@ -1054,20 +1079,50 @@ function VERBS.gravity(ctx, spec)
 	return true
 end
 
--- 14. pull (void / blackhole) ----------------------------------------------
+-- 14. pull: blackhole / void / tornado — échte aantrekkingskracht ---------
+-- (eerder duwde dit je alleen maar omhoog; nu word je naar het gat gezogen,
+--  rondjes gedraaid, en je krijgt schade als je te dichtbij komt)
+local PULL_STYLE = {
+	blackhole = { color = Color3.fromRGB(150, 110, 255), lift = 4, inward = 1.0, swirl = 16, crush = 10, radius = 110 },
+	void = { color = Color3.fromRGB(120, 90, 230), lift = 3, inward = 0.9, swirl = 26, crush = 8, radius = 100 },
+	tornado = { color = Color3.fromRGB(160, 205, 255), lift = 38, inward = 0.5, swirl = 70, crush = 5, radius = 90 },
+	pull = { color = Color3.fromRGB(150, 120, 255), lift = 6, inward = 0.9, swirl = 20, crush = 7, radius = 90 },
+}
+
+--- NPC-modellen met een Humanoid (test-NPC's) in de buurt.
+local function mobsNear(center, radius)
+	local out = {}
+	for _, child in ipairs(Workspace:GetChildren()) do
+		if child:IsA("Model") and child:GetAttribute("IsTestNpc") then
+			local humanoid = child:FindFirstChildOfClass("Humanoid")
+			local root = child.PrimaryPart or child:FindFirstChild("HumanoidRootPart")
+			if humanoid and root and humanoid.Health > 0 then
+				local distance = (root.Position - center).Magnitude
+				if distance <= radius then
+					out[#out + 1] = { model = child, humanoid = humanoid, root = root, distance = distance }
+				end
+			end
+		end
+	end
+	return out
+end
+
 function VERBS.pull(ctx, spec)
+	local style = PULL_STYLE[spec.param or ""] or PULL_STYLE.pull
 	local model = newModel(ctx, "_pull")
 	local position, root = originOf(ctx.player)
 	local look = forwardOf(root)
-	local color = Color3.fromRGB(150, 120, 255)
-	local center = raycastDown(position + look * 26) + Vector3.new(0, 8, 0)
+	local color = style.color
+	local center = raycastDown(position + look * 26) + Vector3.new(0, 12, 0)
+	local radius = style.radius
 
+	-- de singulariteit
 	local hole = Build.part({
 		parent = model,
-		name = "ZwartGat",
-		size = Vector3.new(12, 12, 12),
+		name = "Kern",
+		size = Vector3.new(14, 14, 14),
 		position = center,
-		color = Color3.fromRGB(15, 10, 30),
+		color = Color3.fromRGB(12, 8, 26),
 		material = Enum.Material.Neon,
 		shape = Enum.PartType.Ball,
 		anchored = true,
@@ -1075,26 +1130,108 @@ function VERBS.pull(ctx, spec)
 	hole.CanQuery = false
 	hole.CanCollide = false
 	Build.particles(hole, {
-		rate = 150,
+		rate = 180,
 		color = ColorSequence.new(color),
-		sizeStart = 1.6,
+		sizeStart = 2,
 		glow = 1,
 	})
-	ringPulse(model, center, color, 60, 1)
 
-	loopFor(spec.duration, 0.1, function()
-		for _, entry in ipairs(targetsNear(center, 70, ctx.player, true)) do
-			local direction = center - entry.root.Position
-			local distance = math.max(direction.Magnitude, 1)
-			entry.root.AssemblyLinearVelocity = entry.root.AssemblyLinearVelocity
-				+ direction.Unit * (38 / distance) * 6
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 60
+	light.Brightness = 3
+	light.Parent = hole
+
+	-- ringen / slurf die meedraaien
+	local rings = {}
+	for i = 1, 3 do
+		local ring = Build.part({
+			parent = model,
+			name = "Ring" .. i,
+			size = Vector3.new(26 + i * 14, 1.2, 26 + i * 14),
+			position = center,
+			color = color,
+			material = Enum.Material.Neon,
+			shape = Enum.PartType.Cylinder,
+			transparency = 0.55,
+			anchored = true,
+			canCollide = false,
+		})
+		ring.CanQuery = false
+		ring.Orientation = Vector3.new(0, 0, 90)
+		rings[#rings + 1] = ring
+	end
+
+	local duration = spec.duration
+
+	-- de trek zelf
+	loopFor(duration, 0.08, function()
+		if not model.Parent then
+			return
+		end
+		-- ringen draaien
+		for index, ring in ipairs(rings) do
+			if ring.Parent then
+				ring.CFrame = CFrame.new(center)
+					* CFrame.Angles(0, os.clock() * (2 + index), 0)
+					* CFrame.Angles(0, 0, math.rad(90))
+			end
+		end
+
+		local function applyForce(rootPart)
+			local offset = center - rootPart.Position
+			local distance = math.max(offset.Magnitude, 2)
+			if distance > radius then
+				return
+			end
+			local direction = offset.Unit
+			-- hoe dichterbij, hoe harder naar binnen
+			local strength = math.clamp(2600 / distance, 10, 160) * style.inward
+			local tangential = Vector3.new(-direction.Z, 0, direction.X) * style.swirl
+			local lift = style.lift * math.clamp(40 / distance, 0.25, 1)
+			rootPart.AssemblyLinearVelocity = direction * strength + tangential + Vector3.new(0, lift, 0)
+		end
+
+		for _, entry in ipairs(targetsNear(center, radius, ctx.player)) do
+			if not safeZone(entry.character) then
+				-- PlatformStand via Movement, zodat de watchdog het ook weer netjes
+				-- terugzet als het effect voorbij is.
+				Movement.levitate(entry.player, 0.6)
+				applyForce(entry.root)
+			end
+		end
+		for _, mob in ipairs(mobsNear(center, radius)) do
+			applyForce(mob.root)
 		end
 	end)
 
-	task.delay(spec.duration, function()
-		flash(model, center, color, Vector3.new(40, 40, 40), 0.6)
-		for _, entry in ipairs(targetsNear(center, 40, ctx.player)) do
-			damage(entry, 45 * spec.power, ctx, center - entry.root.Position, 60)
+	-- schade terwijl je in het gat hangt
+	loopFor(duration, 0.4, function()
+		for _, entry in ipairs(targetsNear(center, radius * 0.7, ctx.player)) do
+			local falloff = 1 - (entry.distance / (radius * 0.7)) * 0.5
+			damage(entry, style.crush * spec.power * falloff, ctx, center - entry.root.Position, 0)
+			flash(model, entry.root.Position, color, Vector3.new(4, 4, 4), 0.2)
+		end
+		for _, mob in ipairs(mobsNear(center, radius * 0.7)) do
+			mob.humanoid:TakeDamage(style.crush * spec.power)
+			flash(model, mob.root.Position, color, Vector3.new(4, 4, 4), 0.2)
+		end
+	end)
+
+	-- einde: implosie
+	task.delay(duration, function()
+		flash(model, center, color, Vector3.new(60, 60, 60), 0.7)
+		ringPulse(model, center, color, radius * 1.4, 0.9)
+		for _, entry in ipairs(targetsNear(center, radius * 0.5, ctx.player)) do
+			damage(entry, 55 * spec.power, ctx, center - entry.root.Position, 70)
+			pcall(function()
+				if entry.humanoid and entry.humanoid.Parent then
+					entry.humanoid.PlatformStand = false
+				end
+			end)
+		end
+		for _, mob in ipairs(mobsNear(center, radius * 0.5)) do
+			mob.humanoid:TakeDamage(55 * spec.power)
 		end
 		if model.Parent then
 			model:Destroy()
@@ -1109,14 +1246,11 @@ function VERBS.time(ctx, spec)
 	local position = originOf(ctx.player)
 	local color = Color3.fromRGB(255, 225, 90)
 
-	local slowies = {}
 	for _, entry in ipairs(targetsNear(position, 90, ctx.player)) do
 		if not safeZone(entry.character) then
-			slowies[#slowies + 1] = entry
-			entry.player:SetAttribute("Slowed", true)
-			pcall(function()
-				entry.humanoid.WalkSpeed = math.max(4, entry.humanoid.WalkSpeed * 0.35)
-			end)
+			-- SlowScale wordt door de client toegepast bovenop de normale
+			-- snelheid; de server zet hem na de duur vanzelf terug.
+			Movement.slow(entry.player, 0.3, spec.duration)
 		end
 	end
 
@@ -1137,13 +1271,10 @@ function VERBS.time(ctx, spec)
 	ringPulse(model, position, color, 80, 1)
 
 	task.delay(spec.duration, function()
-		for _, entry in ipairs(slowies) do
-			entry.player:SetAttribute("Slowed", nil)
-			pcall(function()
-				if entry.humanoid and entry.humanoid.Parent then
-					entry.humanoid.WalkSpeed = Config.Movement.walkSpeed
-				end
-			end)
+		for _, entry in ipairs(targetsNear(position, 120, ctx.player, true)) do
+			if entry.player.Parent then
+				Movement.refresh(entry.player)
+			end
 		end
 		if model.Parent then
 			model:Destroy()
@@ -1500,14 +1631,9 @@ function VERBS.soundwave(ctx, spec)
 	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
 		local direction = entry.root.Position - position
 		damage(entry, 12 * spec.power, ctx, direction, 55)
-		entry.humanoid.PlatformStand = true
-		task.delay(1.1, function()
-			pcall(function()
-				if entry.humanoid and entry.humanoid.Parent then
-					entry.humanoid.PlatformStand = false
-				end
-			end)
-		end)
+		if not safeZone(entry.character) then
+			Movement.levitate(entry.player, 1.1)
+		end
 	end
 
 	task.delay(2, function()
@@ -1696,16 +1822,10 @@ function VERBS.supernova(ctx, spec)
 
 	for _, entry in ipairs(targetsNear(position, radius, ctx.player)) do
 		damage(entry, 85 * spec.power, ctx, entry.root.Position - position, 90)
-		entry.player:SetAttribute("Slowed", true)
-		entry.humanoid.PlatformStand = true
-		task.delay(4, function()
-			pcall(function()
-				if entry.humanoid and entry.humanoid.Parent then
-					entry.humanoid.PlatformStand = false
-				end
-			end)
-			entry.player:SetAttribute("Slowed", nil)
-		end)
+		if not safeZone(entry.character) then
+			Movement.slow(entry.player, 0.45, 4)
+			Movement.levitate(entry.player, 4)
+		end
 	end
 
 	task.delay(6, function()
@@ -1727,19 +1847,11 @@ function VERBS.dispel(ctx, spec)
 		for _, name in ipairs({ "BuffSpeed", "BuffDamage", "BuffDefense", "BuffRegen", "BuffElement" }) do
 			player:SetAttribute(name, nil)
 		end
-		player:SetAttribute("Slowed", nil)
 		player:SetAttribute("Poisoned", nil)
 		player:SetAttribute("Marked", nil)
-		pcall(function()
-			if entry.humanoid and entry.humanoid.Parent then
-				entry.humanoid.PlatformStand = false
-				entry.humanoid.WalkSpeed = Config.Movement.walkSpeed
-				entry.humanoid.JumpPower = 50
-			end
-			if entry.root and entry.root.Parent then
-				entry.root.Anchored = false
-			end
-		end)
+		-- alle status-effecten (bevriezen, zweven, vertraging) in één keer weg
+		Movement.release(player)
+		Movement.refresh(player)
 		-- hun visuele effecten opruimen
 		for _, effect in ipairs(ctx.folder:GetChildren()) do
 			if effect:GetAttribute("Owner") == player.Name then

@@ -5,7 +5,7 @@
 	  Shift               sprint (1.6x)
 	  C (ingedrukt)       prone: laag, kruipen door gaten
 	  Shift + C           slide
-	  Q (of 2x W)         dash: 20 studs vooruit, verdeeld over 3 seconden,
+	  Q (of 2x W)         dash: 40 studs vooruit, verdeeld over 2,2 seconden,
 	                      met trail + FOV-kick als "animatie"
 	  dash + Space        vault
 	  dash + A/D + Space  wallrun (verlengbaar met "grip"/"robotarms")
@@ -108,7 +108,7 @@ local function buildTrail(hrp)
 	return trail
 end
 
---- Dash: 20 studs vooruit, gelijkmatig over 3 seconden (Config.Movement).
+--- Dash: 40 studs vooruit, gelijkmatig over 2,2 seconden (Config.Movement).
 local function dash()
 	local now = os.clock()
 	if now < dashCooldownUntil then
@@ -123,7 +123,7 @@ local function dash()
 
 	dashCooldownUntil = now + (M.dashCooldown or 1.1)
 	dashStart = now
-	dashUntil = now + (M.dashGlideTime or 3)
+	dashUntil = now + (M.dashGlideTime or 2.2)
 	wasDashing = true
 	player:SetAttribute("Dashing", true)
 
@@ -147,7 +147,7 @@ local function dash()
 		end)
 	end
 
-	task.delay(M.dashGlideTime or 3, function()
+	task.delay(M.dashGlideTime or 2.2, function()
 		wasDashing = false
 		player:SetAttribute("Dashing", false)
 		if trail then
@@ -228,17 +228,40 @@ RunService.Heartbeat:Connect(function(dt)
 	if not (hum and character) then
 		return
 	end
+
+	-- Snelheid altijd actueel houden: sprint/prone/slide × BuffSpeed × SlowScale.
+	-- (Server-status-effecten zoals "tijdvertraging" komen binnen als attribuut,
+	--  dus de client hoeft nooit zelf iets te bevriezen.)
+	local modeMultiplier = 1
+	if mode == "sprint" then
+		modeMultiplier = M.sprintMultiplier
+	elseif mode == "prone" then
+		modeMultiplier = M.proneMultiplier
+	elseif mode == "slide" then
+		modeMultiplier = M.slideBoost
+	end
+	local targetSpeed = (M.walkSpeed or 18)
+		* modeMultiplier
+		* (player:GetAttribute("BuffSpeed") or 1)
+		* (player:GetAttribute("SlowScale") or 1)
+	targetSpeed = math.clamp(targetSpeed, 4, M.maxWalkSpeed or 90)
+	if player:GetAttribute("Frozen") or player:GetAttribute("Levitated") then
+		targetSpeed = 0
+	end
+	if math.abs(hum.WalkSpeed - targetSpeed) > 0.15 then
+		hum.WalkSpeed = targetSpeed
+	end
 	local hrp = character:FindFirstChild("HumanoidRootPart")
 	if not hrp then
 		return
 	end
 
-	-- dash-glide: 20 studs in 3 s, snel beginnend en vloeiend afremmend
+	-- dash-glide: 40 studs in 2,2 s, snel beginnend en vloeiend afremmend
 	local now = os.clock()
 	if now < dashUntil then
-		local total = M.dashGlideTime or 3
+		local total = M.dashGlideTime or 2.2
 		local progress = math.clamp((now - dashStart) / total, 0, 1)
-		local peakSpeed = 2 * (M.dashDistance or 20) / total
+		local peakSpeed = 2 * (M.dashDistance or 40) / total
 		local desired = peakSpeed * (1 - progress)
 
 		local current = hrp.AssemblyLinearVelocity
