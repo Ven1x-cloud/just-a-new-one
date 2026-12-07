@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "generated": "tools/gen_manifest.py",
   "fileCount": 38,
-  "totalLines": 20900,
+  "totalLines": 20916,
   "files": [
     {
       "path": "src/client/Boot.client.lua",
@@ -67,15 +67,15 @@
     },
     {
       "path": "src/server/Systems/Movement.lua",
-      "bytes": 7105,
-      "lines": 248,
-      "sha1": "9eb20a8d0873"
+      "bytes": 7433,
+      "lines": 258,
+      "sha1": "f4e810fabf90"
     },
     {
       "path": "src/server/Systems/Npc.lua",
-      "bytes": 15534,
-      "lines": 506,
-      "sha1": "af982e9cae30"
+      "bytes": 15749,
+      "lines": 512,
+      "sha1": "6f87d99fd686"
     },
     {
       "path": "src/server/Systems/PlayerState.lua",

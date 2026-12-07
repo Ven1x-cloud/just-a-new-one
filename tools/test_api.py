@@ -207,6 +207,79 @@ for required in ("Speedometer", "SeatPart", "VehicleSeat"):
     if required not in hud_text:
         failures.append(f"Hud.client.lua mist '{required}' (snelheidsmeter)")
 
+# === require-paden: geen verwijzingen naar niet-bestaande modules ==========
+import re as _re
+
+
+def _instance_path(path):
+    rel = path.relative_to(SRC).with_suffix("")
+    parts = list(rel.parts)
+    if parts[0] == "server":
+        return ["ServerScriptService"] + parts[1:]
+    if parts[0] == "client":
+        return ["StarterPlayer", "StarterPlayerScripts", parts[-1]]
+    if parts[0] == "shared":
+        return ["ReplicatedStorage", "shared"] + parts[1:]
+    return None
+
+
+_existing = set()
+for _path in SRC.rglob("*.lua"):
+    _ip = _instance_path(_path)
+    if not _ip:
+        continue
+    for _i in range(1, len(_ip) + 1):
+        _existing.add(tuple(_ip[:_i]))
+
+for _path in SRC.rglob("*.lua"):
+    _ip = _instance_path(_path)
+    if not _ip:
+        continue
+    for _match in _re.finditer(r"require\(\s*([^)]*)\)", _path.read_text(encoding="utf-8")):
+        _expr = _match.group(1).strip()
+        if "script" not in _expr:
+            continue
+        _parts = _expr.split(".")
+        if _parts[0] != "script" or any(not _p.isidentifier() for _p in _parts):
+            continue  # bv. script.Parent:FindFirstChild(naam)
+        _cursor = list(_ip)
+        for _seg in _parts[1:]:
+            _cursor = _cursor[:-1] if _seg == "Parent" else _cursor + [_seg]
+        if not _cursor or tuple(_cursor) not in _existing:
+            failures.append(
+                f"{_path.relative_to(ROOT)}: require-pad '{_expr}' bestaat niet "
+                f"({'.'.join(_cursor)})"
+            )
+
+# === Config-sleutels: geen typo's in Config.X.y ===========================
+_cfg_text = (SRC / "shared" / "Config.lua").read_text(encoding="utf-8")
+_tables = {}
+for _m in _re.finditer(r"Config\.(\w+)\s*=\s*\{", _cfg_text):
+    _name = _m.group(1)
+    _i = _m.end() - 1
+    _depth = 0
+    _body = ""
+    for _j in range(_i, len(_cfg_text)):
+        if _cfg_text[_j] == "{":
+            _depth += 1
+        elif _cfg_text[_j] == "}":
+            _depth -= 1
+            if _depth == 0:
+                _body = _cfg_text[_i + 1:_j]
+                break
+    _tables[_name] = set(_re.findall(r"^\s*(\w+)\s*=", _body, _re.M))
+_scalars = set(_re.findall(r"^Config\.(\w+)\s*=", _cfg_text, _re.M))
+
+for _path in SRC.rglob("*.lua"):
+    if _path.name == "Config.lua":
+        continue
+    for _m in _re.finditer(r"Config\.(\w+)(?:\.(\w+))?", _path.read_text(encoding="utf-8")):
+        _a, _b = _m.group(1), _m.group(2)
+        if _a not in _tables and _a not in _scalars:
+            failures.append(f"{_path.relative_to(ROOT)}: Config.{_a} bestaat niet")
+        elif _b and _a in _tables and _b not in _tables[_a]:
+            failures.append(f"{_path.relative_to(ROOT)}: Config.{_a}.{_b} bestaat niet")
+
 if failures:
     print("API-fouten gevonden:")
     for failure in failures:

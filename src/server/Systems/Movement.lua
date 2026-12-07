@@ -51,6 +51,16 @@ local function now()
 	return Workspace:GetServerTimeNow()
 end
 
+--- De veilige zone hangt als attribuut op het *character* (zie World/SafeZone.lua),
+--- niet op de Player. Beide controleren, zodat de zone altijd gerespecteerd wordt.
+local function inSafeZone(player)
+	local character = player.Character
+	if character and character:GetAttribute("InSafeZone") then
+		return true
+	end
+	return player:GetAttribute("InSafeZone") == true
+end
+
 --- Alles terug naar normaal (ook na een dood of een kapot effect).
 function Movement.resetCharacter(player)
 	local humanoid, root = parts(player)
@@ -80,7 +90,7 @@ function Movement.release(player)
 end
 
 function Movement.freeze(player, seconds)
-	if player:GetAttribute("InSafeZone") then
+	if inSafeZone(player) then
 		return false
 	end
 	local data = entry(player)
@@ -101,7 +111,7 @@ function Movement.freeze(player, seconds)
 end
 
 function Movement.levitate(player, seconds)
-	if player:GetAttribute("InSafeZone") then
+	if inSafeZone(player) then
 		return false
 	end
 	local data = entry(player)
@@ -118,7 +128,7 @@ function Movement.levitate(player, seconds)
 end
 
 function Movement.slow(player, factor, seconds)
-	if player:GetAttribute("InSafeZone") then
+	if inSafeZone(player) then
 		return false
 	end
 	local data = entry(player)

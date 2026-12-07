@@ -85,6 +85,12 @@ local function groundBelow(position)
 			ignore[#ignore + 1] = found
 		end
 	end
+	-- spelers en andere NPC's zijn ook geen grond
+	for _, child in ipairs(Workspace:GetChildren()) do
+		if child:IsA("Model") and child:FindFirstChildOfClass("Humanoid") then
+			ignore[#ignore + 1] = child
+		end
+	end
 	params.FilterDescendantsInstances = ignore
 
 	-- Bladeren/takken/stammen zijn geen grond: daar zakken we doorheen.
